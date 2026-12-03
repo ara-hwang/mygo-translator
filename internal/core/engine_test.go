@@ -97,6 +97,21 @@ func TestPicksTheRecommendedQuantization(t *testing.T) {
 	}
 }
 
+func TestPicksHyMT3OverHyMT2(t *testing.T) {
+	models := []string{
+		"Hy-MT2-1.8B-Q4_K_M.gguf",
+		"Hy-MT3-1.8B-Q8_0.gguf",
+		"Hy-MT3-1.8B-Q4_K_M.gguf",
+		"Hy-MT3-7B-Q4_K_M.gguf",
+	}
+	if got := PickModel(models); filepath.Base(got) != "Hy-MT3-1.8B-Q4_K_M.gguf" {
+		t.Fatalf("picked %s", got)
+	}
+	if ModelScore("Hy-MT2-1.8B-Q4_K_M.gguf") <= ModelScore("Hy-MT3-7B-Q4_K_M.gguf") {
+		t.Fatal("a 1.8B Hy-MT2 file must still beat a 7B Hy-MT3 file")
+	}
+}
+
 func TestWaitsForHealthToFlipToReady(t *testing.T) {
 	server := sequenceServer(
 		statusStep(503, "loading"),

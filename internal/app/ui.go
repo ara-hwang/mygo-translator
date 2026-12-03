@@ -256,7 +256,7 @@ func (a *App) modelsView(c *ui.Context) {
 
 		ui.Column(c).Gap(4).Children(func() {
 			ui.Text(c, "공식 모델 카탈로그").Bold()
-			ui.Text(c, "Tencent Hy-MT2 GGUF · 모델 크기와 권장 사양을 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
+			ui.Text(c, "Tencent Hy-MT3 · Hy-MT2 GGUF · 모델 크기와 권장 사양을 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
 		})
 		for _, option := range core.Catalog {
 			installed := a.installedOption(option)

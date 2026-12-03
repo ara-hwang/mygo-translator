@@ -52,8 +52,8 @@ type LaunchConfig struct {
 //
 // Deliberately conservative: only flags that have existed for many llama.cpp
 // releases are used, so an older binary does not abort on an unknown
-// argument. --jinja is required because Hy-MT2's chat template ships inside
-// the GGUF.
+// argument. --jinja is required because the Hy-MT2/Hy-MT3 chat template ships
+// inside the GGUF.
 func (c LaunchConfig) Args() []string {
 	return []string{
 		"-m", c.ModelPath,
@@ -430,9 +430,9 @@ func ScanGGUF(dir string) []string {
 
 // PickModel picks the most sensible default model from a folder listing.
 //
-// The 1.8B Q4_K_M file is the app's recommendation, so it wins; otherwise
-// smaller families and lighter quantizations are preferred over 7B/30B
-// files that may not fit in RAM.
+// The 1.8B Q4_K_M file is the app's recommendation, so it wins (Hy-MT3 over
+// Hy-MT2); otherwise smaller families and lighter quantizations are preferred
+// over 7B/30B files that may not fit in RAM.
 func PickModel(models []string) string {
 	best := ""
 	bestScore := -1000
@@ -450,7 +450,10 @@ func PickModel(models []string) string {
 func ModelScore(name string) int {
 	name = strings.ToLower(name)
 	score := 0
-	if strings.Contains(name, "hy-mt2") {
+	switch {
+	case strings.Contains(name, "hy-mt3"):
+		score += 25
+	case strings.Contains(name, "hy-mt2"):
 		score += 20
 	}
 	if strings.Contains(name, "1.8b") {
