@@ -1,6 +1,6 @@
-# Offline Translator — Windows 11용 오프라인 번역기 (mygo + Tencent Hy-MT2)
+# Offline Translator — Windows 11용 오프라인 번역기 (mygo + Tencent Hy-MT3)
 
-mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니다. 추론은 Tencent의 최신 번역 모델 계열인 **Hy-MT2**(1.8B / 7B / 30B-A3B)를 llama.cpp로 로컬에서 실행하며, 인터넷 연결 없이 동작합니다. 네트워크는 모델 파일을 한 번 내려받을 때만 사용합니다.
+mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니다. 추론은 Tencent의 최신 번역 모델 계열인 **Hy-MT3**(1.8B / 7B / 30B-A3B)와 이전 세대 **Hy-MT2**를 llama.cpp로 로컬에서 실행하며, 인터넷 연결 없이 동작합니다. 네트워크는 모델 파일을 한 번 내려받을 때만 사용합니다.
 
 ```
 ┌─ Offline Translator ───────────────────────────────────────────────┐
@@ -58,7 +58,7 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
    NVIDIA GPU라면 `-Variant cuda`, Vulkan은 `-Variant vulkan`을 사용합니다.
 
 3. **모델 다운로드**
-   앱 실행 → **모델** 탭 → `Hy-MT2-1.8B-Q4_K_M.gguf`(권장)의 **설치됨** 여부 확인, 없으면 내려받기. 다운로드가 끝나면 사용할 모델을 선택하고 **모델 적용**을 누른 뒤 엔진을 시작합니다. **자동 선택**은 모델 폴더에서 권장 모델을 우선 선택합니다. 파일을 직접 넣었다면 **목록 새로고침**을 누르세요.
+   앱 실행 → **모델** 탭 → `Hy-MT3-1.8B-Q4_K_M.gguf`(권장)의 **설치됨** 여부 확인, 없으면 내려받기. 다운로드가 끝나면 사용할 모델을 선택하고 **모델 적용**을 누른 뒤 엔진을 시작합니다. **자동 선택**은 모델 폴더에서 권장 모델을 우선 선택합니다. 파일을 직접 넣었다면 **목록 새로고침**을 누르세요.
    사내망 등으로 다운로드가 안 되면 `.gguf` 파일을 직접 `%LOCALAPPDATA%\offline-translator\models\`에 넣으세요.
 
 4. **번역**
@@ -73,20 +73,25 @@ Tencent 공식 GGUF 저장소의 파일만 카탈로그에 넣었습니다(파�
 
 | 모델 | 파일 | 크기 | 권장 상황 |
 | --- | --- | --- | --- |
-| Hy-MT2-1.8B | `Hy-MT2-1.8B-Q4_K_M.gguf` | 1.06 GB | **기본 권장**, CPU에서도 빠름 |
+| Hy-MT3-1.8B | `Hy-MT3-1.8B-Q4_K_M.gguf` | 1.26 GB | **기본 권장**, 최신 3세대, CPU에서도 빠름 |
+| Hy-MT3-1.8B | `Hy-MT3-1.8B-Q8_0.gguf` | 1.78 GB | 품질 우선, RAM 4GB+ |
+| Hy-MT3-7B | `Hy-MT3-7B-Q4_K_M.gguf` | 4.79 GB | 품질 우선, RAM 8GB+ 또는 GPU |
+| Hy-MT3-7B | `Hy-MT3-7B-Q8_0.gguf` | 8.13 GB | 7B 최고 품질, RAM 12GB+ |
+| Hy-MT2-1.8B | `Hy-MT2-1.8B-Q4_K_M.gguf` | 1.06 GB | 이전 세대, 가장 가벼움 |
 | Hy-MT2-1.8B | `Hy-MT2-1.8B-Q6_K.gguf` | 1.37 GB | 품질 약간 우선 |
 | Hy-MT2-1.8B | `Hy-MT2-1.8B-Q8_0.gguf` | 1.78 GB | 품질 우선, RAM 4GB+ |
 | Hy-MT2-7B | `Hy-MT2-7B-Q4_K_M.gguf` | 4.31 GB | 품질 우선, RAM 8GB+ 또는 GPU |
 | Hy-MT2-7B | `HY-MT2-7B-Q6_K.gguf` | 5.74 GB | RAM 10GB+ |
 | Hy-MT2-7B | `HY-MT2-7B-Q8_0.gguf` | 7.43 GB | RAM 12GB+ |
 
-- **30B-A3B (MoE)** 도 지원됩니다. 앱이 모델 폴더를 스캔하므로 `tencent/Hy-MT2-30B-A3B-GGUF`에서 직접 받아 `models` 폴더에 넣으면 목록에 나타납니다. 4비트 기준 약 18GB의 메모리가 필요합니다.
+- Hy-MT3는 Hy-MT2와 같은 아키텍처·채팅 템플릿·공식 프롬프트·권장 생성 파라미터를 사용하므로 설정 변경 없이 바꿔 쓸 수 있습니다. Tencent 발표 기준 오역은 43%, 누락·추가는 74% 줄었습니다. 이미 Hy-MT2를 쓰고 있다면 그대로 사용해도 됩니다.
+- **30B-A3B (MoE)** 도 지원됩니다. 앱이 모델 폴더를 스캔하므로 `tencent/Hy-MT3-30B-A3B-GGUF`(또는 `tencent/Hy-MT2-30B-A3B-GGUF`)에서 직접 받아 `models` 폴더에 넣으면 목록에 나타납니다. 4비트 기준 약 18GB의 메모리가 필요합니다.
 - **1.25bit(약 440MB) 초경량 모델**은 llama.cpp의 STQ 커널([PR #22836](https://github.com/ggml-org/llama.cpp/pull/22836))이 포함된 빌드가 필요합니다. 일반 빌드에서는 로드되지 않을 수 있습니다.
-- Hy-MT2 GGUF는 `--jinja` 채팅 템플릿을 사용합니다. 앱이 자동으로 전달하므로 직접 실행할 때도 `--jinja`를 넣으세요.
+- Hy-MT3/Hy-MT2 GGUF는 `--jinja` 채팅 템플릿을 사용합니다. 앱이 자동으로 전달하므로 직접 실행할 때도 `--jinja`를 넣으세요.
 
 ## 번역 지시문 (모델 카드 원문 기준)
 
-프롬프트는 `tencent/Hy-MT2-1.8B-GGUF` 모델 카드의 공식 예시를 그대로 사용합니다. 핵심 규칙: **언어 이름은 약어가 아니라 전체 이름**을 쓰고, **중국어 지시문에는 중국어 이름, 영어 지시문에는 영어 이름**을 씁니다.
+프롬프트는 `tencent/Hy-MT2-1.8B-GGUF` 모델 카드의 공식 예시를 그대로 사용합니다(`tencent/Hy-MT3-1.8B-GGUF` 모델 카드의 템플릿도 동일합니다). 핵심 규칙: **언어 이름은 약어가 아니라 전체 이름**을 쓰고, **중국어 지시문에는 중국어 이름, 영어 지시문에는 영어 이름**을 씁니다.
 
 | 모드 | 영어 지시문(요약) |
 | --- | --- |
@@ -174,7 +179,7 @@ scripts/
 
 ## 라이선스 및 출처
 
-- 모델: Tencent **Hy-MT2** (Apache-2.0) — <https://huggingface.co/collections/tencent/hy-mt2>
+- 모델: Tencent **Hy-MT3** / **Hy-MT2** (Apache-2.0) — <https://huggingface.co/collections/tencent/hy-mt3>, <https://huggingface.co/collections/tencent/hy-mt2>
 - 추론: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT)
 - UI: [mygo](https://github.com/egoist/mygo)
 - 이 애플리케이션 코드: MIT OR Apache-2.0
