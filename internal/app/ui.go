@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	"offline-translator/internal/core"
@@ -67,6 +68,13 @@ func (a *App) view(c *ui.Context) {
 	}
 	if a.HotkeyRecording && tab != tabSettings {
 		a.cancelHotkeyRecording()
+	}
+	if tab == tabTranslate {
+		c.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
+			if !a.isStreaming() {
+				a.StartTranslate()
+			}
+		})
 	}
 
 	ui.Column(c).Fill().Children(func() {
@@ -139,65 +147,102 @@ func (a *App) progress() core.DownloadProgress {
 	return a.Download
 }
 
-// translateView is the main working surface: the language pair and the
-// text size on one bar, the source and translation editors side by side,
-// and the action row.
+// translateView keeps source and result actions beside their respective editors.
 func (a *App) translateView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(actionInset).Gap(8).Children(func() {
+	theme := c.Theme()
+	streaming := a.isStreaming()
+	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Select(c, &a.SourceSelName, sourceLanguageNames()).Width(150).OnChange(a.syncLanguageSelects)
-			if ui.Button(c, "→").Clicked() {
-				a.SwapLanguages()
-			}
-			ui.Select(c, &a.TargetSelName, languageNames()).Width(190).OnChange(a.syncLanguageSelects)
-			ui.Box(c).Grow(1) // Spacer pushing the text size controls right.
-			ui.Text(c, "글자 크기").FontSize(11)
-			if ui.Button(c, "A−").Clicked() {
+			ui.Text(c, "번역").FontSize(18).Bold()
+			ui.Text(c, "이 컴퓨터에서 처리").FontSize(11).TextColor(theme.TextMuted)
+			ui.Box(c).Grow(1)
+			ui.Text(c, "글자 크기").FontSize(11).TextColor(theme.TextMuted)
+			if ui.Button(c, "A−").Tooltip("글자 크기 줄이기").Clicked() {
 				a.zoomText(core.ZoomOut)
 			}
-			ui.Text(c, fmt.Sprintf("%d px", a.textSize())).FontSize(12)
-			if ui.Button(c, "A+").Clicked() {
+			ui.Text(c, fmt.Sprintf("%d px", a.textSize())).FontSize(11)
+			if ui.Button(c, "A+").Tooltip("글자 크기 키우기").Clicked() {
 				a.zoomText(core.ZoomIn)
 			}
-			if ui.Button(c, "초기화").Clicked() {
+			if ui.Button(c, "초기화").Tooltip("기본 글자 크기로 되돌리기").Clicked() {
 				a.zoomText(core.ZoomReset)
 			}
 		})
-		// The two editors sit side by side: Grow(1) on both of their columns
-		// splits the row evenly whatever the window width is. Rows center
-		// their children vertically by default, so stretch the columns to
-		// make both editors fill the height.
-		ui.Row(c).Fill().Grow(1).Gap(8).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Grow(1).Gap(4).Children(func() {
-				ui.Text(c, "원문").Bold().FontSize(11)
-				ui.TextArea(c, &a.SourceText).
-					Placeholder("번역할 텍스트를 입력하세요…").
-					FontSize(float32(a.textSize())).
-					Grow(1)
+		ui.Row(c).Grow(1).MinHeight(0).Gap(12).AlignItems(ui.Stretch).Children(func() {
+			ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
+				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "원문").FontSize(11).TextColor(theme.TextMuted)
+					ui.Select(c, &a.SourceSelName, sourceLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
+					ui.Box(c).Grow(1)
+					if ui.Button(c, "붙여넣기").Disabled(streaming).Clicked() {
+						text := strings.ReplaceAll(c.Services().ReadClipboard(), "\r\n", "\n")
+						if strings.TrimSpace(text) != "" {
+							a.SourceText = text
+						} else {
+							a.Mu.Lock()
+							a.Notice = "클립보드에 붙여넣을 텍스트가 없습니다."
+							a.Mu.Unlock()
+						}
+					}
+				})
+				ui.Box(c).Height(1).Background(theme.Border)
+				ui.TextArea(c.Key("source-editor"), &a.SourceText).
+					Placeholder("번역할 텍스트를 입력하거나 붙여넣으세요…").
+					FontSize(float32(a.textSize())).Background(theme.Background).
+					Border(0, theme.Border).Grow(1).MinHeight(60)
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, fmt.Sprintf("%d자", utf8.RuneCountInString(a.SourceText))).FontSize(11).TextColor(theme.TextMuted)
+					ui.Box(c).Grow(1)
+					if ui.Button(c, "지우기").Disabled(streaming || a.SourceText == "").Clicked() {
+						a.SourceText = ""
+					}
+				})
 			})
-			ui.Column(c).Grow(1).Gap(4).Children(func() {
-				ui.Text(c, "번역").Bold().FontSize(11)
-				ui.TextArea(c, &a.OutputText).FontSize(float32(a.textSize())).Grow(1)
+			ui.Column(c.Key("result-panel")).Label("번역 결과 패널").Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
+				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "번역").FontSize(11).TextColor(theme.TextMuted)
+					ui.Select(c, &a.TargetSelName, languageNames()).Width(126).OnChange(a.syncLanguageSelects)
+					ui.Box(c).Grow(1)
+					if ui.Button(c, "결과 복사").Disabled(strings.TrimSpace(a.OutputText) == "").Clicked() {
+						a.CopyTranslation()
+					}
+				})
+				ui.Box(c).Height(1).Background(theme.Border)
+				ui.TextArea(c.Key("result-editor"), &a.OutputText).
+					Placeholder("번역 결과가 여기에 표시됩니다.").FontSize(float32(a.textSize())).
+					Background(theme.Background).Border(0, theme.Border).Grow(1).MinHeight(60)
+				a.explanationView(c)
 			})
 		})
-		a.explanationView(c)
-		// The primary action sits at the right end of the row: the spacer
-		// takes all free width and pushes the stats and button there.
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, "결과 복사").Clicked() {
-				a.CopyTranslation()
+			if ui.Button(c, "언어 바꾸기 ⇄").Disabled(streaming).Clicked() {
+				a.SwapLanguages()
 			}
 			ui.Box(c).Grow(1)
 			if stats := a.statsText(); stats != "" {
-				ui.Text(c, stats).FontSize(11)
+				ui.Text(c, stats).FontSize(11).TextColor(theme.TextMuted)
 			}
-			if a.isStreaming() {
+			if streaming {
 				if ui.Button(c, "중지").Clicked() {
 					a.CancelTranslate()
 				}
-			} else if ui.PrimaryButton(c, "번역").Clicked() {
+			} else if ui.PrimaryButton(c, "번역하기").Tooltip("Ctrl+Enter").Clicked() {
 				a.StartTranslate()
 			}
+		})
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "원문과 번역문은 외부 서버로 전송되지 않습니다.").FontSize(11).TextColor(theme.TextMuted)
+			ui.Box(c).Grow(1)
+			a.Mu.Lock()
+			historyEnabled := a.settings.History.Enabled
+			a.Mu.Unlock()
+			label := "히스토리 저장 꺼짐"
+			if historyEnabled {
+				label = "히스토리 저장 켜짐"
+			}
+			ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
 		})
 	})
 }
@@ -216,18 +261,31 @@ func (a *App) explanationView(c *ui.Context) {
 		return
 	}
 	theme := c.Theme()
-	ui.Column(c).Gap(4).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Column(c).MinHeight(0).Gap(6).Children(func() {
+		ui.Box(c).Height(1).Background(theme.Border)
+		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "번역 설명").Bold().FontSize(11)
 			if explaining {
 				ui.Text(c, "설명 생성 중…").FontSize(11).TextColor(theme.TextMuted)
+			} else {
+				ui.Text(c, fmt.Sprintf("%d개", len(notes))).FontSize(11).TextColor(theme.TextMuted)
+			}
+			ui.Box(c).Grow(1)
+			label := "펼치기"
+			if a.ExplainExpanded {
+				label = "접기"
+			}
+			if ui.Button(c, label).Clicked() {
+				a.ExplainExpanded = !a.ExplainExpanded
 			}
 		})
-		ui.Scroll(c).MaxHeight(160).Padding(10).Gap(6).Radius(6).Border(1, theme.Border).Background(theme.Surface).Selectable().Children(func() {
-			for _, note := range notes {
-				ui.Text(c, "• "+note).FontSize(float32(a.textSize() - 1))
-			}
-		})
+		if a.ExplainExpanded {
+			ui.Scroll(c).Label("번역 설명 본문").MinHeight(0).MaxHeight(120).Padding(8).Gap(6).Radius(6).Background(theme.Surface).Selectable().Children(func() {
+				for _, note := range notes {
+					ui.Text(c, "• "+note).FontSize(float32(a.textSize() - 1))
+				}
+			})
+		}
 	})
 }
 

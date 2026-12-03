@@ -63,6 +63,7 @@ type App struct {
 	ExplainNotes      []string
 	ExplainFor        string
 	Explaining        bool
+	ExplainExpanded   bool
 	translateSeq      int
 	Streaming         bool
 	EngineState       core.EngineState
