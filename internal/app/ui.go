@@ -69,6 +69,11 @@ func (a *App) view(c *ui.Context) {
 	if a.HotkeyRecording && tab != tabSettings {
 		a.cancelHotkeyRecording()
 	}
+	c.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
+		if a.Tab == tabTranslate && !a.isStreaming() {
+			a.StartTranslate()
+		}
+	})
 
 	ui.Column(c).Fill().Children(func() {
 		a.navBar(c)
@@ -144,11 +149,6 @@ func (a *App) progress() core.DownloadProgress {
 func (a *App) translateView(c *ui.Context) {
 	theme := c.Theme()
 	streaming := a.isStreaming()
-	c.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
-		if !a.isStreaming() {
-			a.StartTranslate()
-		}
-	})
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "번역").FontSize(18).Bold()
