@@ -154,7 +154,6 @@ func (a *App) translateView(c *ui.Context) {
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "번역").FontSize(18).Bold()
-			ui.Text(c, "이 컴퓨터에서 처리").FontSize(11).TextColor(theme.TextMuted)
 			ui.Box(c).Grow(1)
 			ui.Text(c, "글자 크기").FontSize(11).TextColor(theme.TextMuted)
 			if ui.Button(c, "A−").Tooltip("글자 크기 줄이기").Clicked() {
@@ -188,7 +187,7 @@ func (a *App) translateView(c *ui.Context) {
 				})
 				ui.Box(c).Height(1).Background(theme.Border)
 				ui.TextArea(c.Key("source-editor"), &a.SourceText).
-					Placeholder("번역할 텍스트를 입력하거나 붙여넣으세요…").
+					Placeholder("번역할 텍스트…").
 					FontSize(float32(a.textSize())).Background(theme.Background).
 					Border(0, theme.Border).Grow(1).MinHeight(60)
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -211,7 +210,7 @@ func (a *App) translateView(c *ui.Context) {
 				})
 				ui.Box(c).Height(1).Background(theme.Border)
 				ui.TextArea(c.Key("result-editor"), &a.OutputText).
-					Placeholder("번역 결과가 여기에 표시됩니다.").FontSize(float32(a.textSize())).
+					Placeholder("번역 결과").FontSize(float32(a.textSize())).
 					Background(theme.Background).Border(0, theme.Border).Grow(1).MinHeight(60)
 				a.explanationView(c)
 			})
@@ -231,18 +230,6 @@ func (a *App) translateView(c *ui.Context) {
 			} else if ui.PrimaryButton(c, "번역하기").Tooltip("Ctrl+Enter").Clicked() {
 				a.StartTranslate()
 			}
-		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "원문과 번역문은 외부 서버로 전송되지 않습니다.").FontSize(11).TextColor(theme.TextMuted)
-			ui.Box(c).Grow(1)
-			a.Mu.Lock()
-			historyEnabled := a.settings.History.Enabled
-			a.Mu.Unlock()
-			label := "히스토리 저장 꺼짐"
-			if historyEnabled {
-				label = "히스토리 저장 켜짐"
-			}
-			ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
 		})
 	})
 }
