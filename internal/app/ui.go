@@ -180,6 +180,7 @@ func (a *App) translateView(c *ui.Context) {
 				ui.TextArea(c, &a.OutputText).FontSize(float32(a.textSize())).Grow(1)
 			})
 		})
+		a.explanationView(c)
 		// The primary action sits at the right end of the row: the spacer
 		// takes all free width and pushes the stats and button there.
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -196,6 +197,32 @@ func (a *App) translateView(c *ui.Context) {
 				}
 			} else if ui.PrimaryButton(c, "번역").Clicked() {
 				a.StartTranslate()
+			}
+		})
+	})
+}
+
+// explanationView lists the translation notes under the editors while they
+// stream in or once they are done; it is absent when there are none.
+func (a *App) explanationView(c *ui.Context) {
+	a.Mu.Lock()
+	notes := append([]string(nil), a.ExplainNotes...)
+	explaining := a.Explaining
+	a.Mu.Unlock()
+	if len(notes) == 0 && !explaining {
+		return
+	}
+	theme := c.Theme()
+	ui.Column(c).Gap(4).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "번역 설명").Bold().FontSize(11)
+			if explaining {
+				ui.Text(c, "설명 생성 중…").FontSize(11).TextColor(theme.TextMuted)
+			}
+		})
+		ui.Scroll(c).MaxHeight(160).Padding(10).Gap(6).Radius(6).Border(1, theme.Border).Background(theme.Surface).Selectable().Children(func() {
+			for _, note := range notes {
+				ui.Text(c, "• "+note).FontSize(float32(a.textSize() - 1))
 			}
 		})
 	})
@@ -307,6 +334,7 @@ func (a *App) settingsView(c *ui.Context) {
 	startWithWindows := &a.settings.Desktop.StartWithWindows
 	hotkeyEnabled := &a.settings.Hotkey.Enabled
 	delimiters := &a.settings.Prompt.PreserveDelimiters
+	explain := &a.settings.Prompt.Explain
 	useGlossary := &a.settings.Prompt.UseGlossary
 	glossary := &a.settings.Prompt.Glossary
 	style := &a.settings.Prompt.Style
@@ -335,6 +363,8 @@ func (a *App) settingsView(c *ui.Context) {
 					ui.Select(c, &a.PromptLanguageSel, promptLanguageNames).Width(160)
 				})
 				ui.Checkbox(c, delimiters, "구분자(코드 등) 원형 보존 강제")
+				ui.Checkbox(c, explain, "번역 후 번역 설명 코멘트 추가")
+				ui.Text(c, "번역이 끝나면 주요 표현을 왜 그렇게 옮겼는지 설명합니다. 생성을 한 번 더 하므로 시간이 더 걸립니다.").FontSize(11).TextColor(theme.TextMuted)
 				ui.Checkbox(c, useGlossary, "용어집 사용")
 				if *useGlossary {
 					ui.Text(c, "용어집 · 한 줄에 원문 => 번역 하나씩 입력").FontSize(11).TextColor(theme.TextMuted)

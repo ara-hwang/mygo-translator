@@ -77,6 +77,7 @@ func (a *App) StartTranslate() {
 	a.Streaming = true
 	a.OutputText = ""
 	a.OutputStats = ""
+	a.ExplainNotes = nil
 	a.Notice = translateNotice
 	a.Mu.Unlock()
 	a.Invalidate()
@@ -92,8 +93,8 @@ func (a *App) StartTranslate() {
 			a.Invalidate()
 		}
 		result, err := core.TranslateStream(ctx, endpoint, model, core.GenParamsFrom(generation), prompt, onDelta)
+		explain := false
 		a.Mu.Lock()
-		a.Streaming = false
 		a.OutputStats = ""
 		if err != nil {
 			if chat, ok := err.(*core.ChatError); ok {
@@ -124,10 +125,60 @@ func (a *App) StartTranslate() {
 				speed = fmt.Sprintf(" · %.1f tok/s", result.TokensPerSecond)
 			}
 			a.OutputStats = fmt.Sprintf("%d ms · %d tok%s", result.TotalMs, result.CompletionTokens, speed)
+			if !result.Cancelled && promptSettings.Explain {
+				ok, reason := core.CanExplain(source, result.Text)
+				explain = ok
+				if reason != "" {
+					a.Notice = reason
+				}
+			}
 		}
+		a.Explaining = explain
+		a.Streaming = explain
+		translation := a.OutputText
 		a.Mu.Unlock()
 		a.Invalidate()
+		if explain {
+			a.explainTranslation(ctx, endpoint, model, generation, source, translation, settings.SourceLang, targetCode)
+		}
 	}()
+}
+
+// explainTranslation streams Korean notes on the key translation choices
+// into ExplainNotes. A failure only sets the notice; the translation stays.
+func (a *App) explainTranslation(ctx context.Context, endpoint core.Endpoint, model string, generation core.GenerationSettings, source, translation, sourceCode, targetCode string) {
+	sourceLang, ok := core.ByCode(sourceCode)
+	if !ok {
+		sourceLang = core.DefaultSource()
+	}
+	target, ok := core.ByCode(targetCode)
+	if !ok {
+		target = core.DefaultTarget()
+	}
+	prompt := core.BuildExplanationPrompt(source, translation, sourceLang, target)
+	params := core.GenParamsFrom(generation)
+	if params.MaxTokens > core.ExplanationMaxTokens {
+		params.MaxTokens = core.ExplanationMaxTokens
+	}
+	var raw strings.Builder
+	onDelta := func(delta string) {
+		raw.WriteString(delta)
+		a.Mu.Lock()
+		a.ExplainNotes = core.ParseExplanation(raw.String())
+		a.Mu.Unlock()
+		a.Invalidate()
+	}
+	result, err := core.TranslateStream(ctx, endpoint, model, params, prompt, onDelta)
+	a.Mu.Lock()
+	a.Explaining = false
+	a.Streaming = false
+	if err != nil {
+		a.Notice = "번역 설명을 만들지 못했습니다: " + err.Error()
+	} else if result != nil {
+		a.ExplainNotes = core.ParseExplanation(result.Text)
+	}
+	a.Mu.Unlock()
+	a.Invalidate()
 }
 
 // CancelTranslate cancels the running translation; partial text stays.

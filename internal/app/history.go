@@ -75,6 +75,7 @@ func (a *App) historyView(c *ui.Context) {
 						a.Mu.Lock()
 						a.SourceText, a.OutputText = entry.Source, entry.Translation
 						a.OutputStats = ""
+						a.ExplainNotes = nil
 						a.settings.SourceLang, a.settings.TargetLang = entry.SourceLang, entry.TargetLang
 						a.settings.AutoSource = false
 						a.SourceSelName, a.TargetSelName = languageName(entry.SourceLang), languageName(entry.TargetLang)
