@@ -32,14 +32,20 @@ func CanExplain(source, translation string) (bool, string) {
 // card's translation templates: those forbid explanations, so the notes are
 // a separate request over the finished translation.
 func BuildExplanationPrompt(source, translation string, sourceLang, target Language) string {
-	return "Below are a " + sourceLang.NameEn + " source text and its " + target.NameEn +
-		" translation. Explain the key translation choices to a Korean reader, in Korean.\n" +
-		"Write 2 to 4 bullet points. Each bullet starts with \"- \", quotes a source phrase and the translated phrase as \"source\" → \"translation\", " +
-		"and then briefly explains why it was translated that way (nuance, idiom, tone, or words added or omitted).\n" +
-		"Output only the bullet points.\n\n" +
+	return "Below are a " + sourceLang.NameEn + " source text and its " + target.NameEn + " translation. " +
+		explanationInstruction +
 		"[Source Text]\n" + strings.TrimSpace(source) +
 		"\n\n[Translation]\n" + strings.TrimSpace(translation)
 }
+
+// explanationInstruction asks for "source phrase" → "translated phrase":
+// reason notes; the example anchors the format and keeps the notes Korean.
+const explanationInstruction = "Pick 2 to 4 phrases from the source text whose translation needs explaining, and explain each choice to a Korean reader.\n" +
+	"Write each note on one line in exactly this format:\n" +
+	"- \"phrase copied from the source text\" → \"matching phrase copied from the translation\": why it was translated this way, in Korean\n" +
+	"Example:\n" +
+	"- \"It's on the house\" → \"서비스로 드리는 거예요\": 직역하면 어색한 관용구라 식당에서 실제로 쓰는 한국어 표현으로 옮겼습니다.\n" +
+	"Write the explanations only in Korean. Output only the notes.\n\n"
 
 // ParseExplanation turns the raw notes output into one note per bullet,
 // without list markers. Lines that do not start a bullet continue the

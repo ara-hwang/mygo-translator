@@ -10,10 +10,13 @@ func ja() Language { l, _ := ByCode("ja"); return l }
 
 func TestExplanationPromptQuotesSourceAndTranslation(t *testing.T) {
 	got := BuildExplanationPrompt("  わざわざ挟む\n", "굳이 끼워 넣는 ", ja(), ko())
-	want := "Below are a Japanese source text and its Korean translation. Explain the key translation choices to a Korean reader, in Korean.\n" +
-		"Write 2 to 4 bullet points. Each bullet starts with \"- \", quotes a source phrase and the translated phrase as \"source\" → \"translation\", " +
-		"and then briefly explains why it was translated that way (nuance, idiom, tone, or words added or omitted).\n" +
-		"Output only the bullet points.\n\n" +
+	want := "Below are a Japanese source text and its Korean translation. " +
+		"Pick 2 to 4 phrases from the source text whose translation needs explaining, and explain each choice to a Korean reader.\n" +
+		"Write each note on one line in exactly this format:\n" +
+		"- \"phrase copied from the source text\" → \"matching phrase copied from the translation\": why it was translated this way, in Korean\n" +
+		"Example:\n" +
+		"- \"It's on the house\" → \"서비스로 드리는 거예요\": 직역하면 어색한 관용구라 식당에서 실제로 쓰는 한국어 표현으로 옮겼습니다.\n" +
+		"Write the explanations only in Korean. Output only the notes.\n\n" +
 		"[Source Text]\nわざわざ挟む\n\n[Translation]\n굳이 끼워 넣는"
 	if got != want {
 		t.Fatalf("prompt = %q, want %q", got, want)
