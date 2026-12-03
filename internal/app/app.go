@@ -60,6 +60,10 @@ type App struct {
 	SourceText        string
 	OutputText        string
 	OutputStats       string
+	ExplainNotes      []string
+	ExplainFor        string
+	Explaining        bool
+	translateSeq      int
 	Streaming         bool
 	EngineState       core.EngineState
 	EngineLinesRaw    []string
@@ -331,6 +335,7 @@ func (a *App) captureSelection() {
 	a.Mu.Lock()
 	a.SourceText = text
 	a.OutputText = ""
+	a.ExplainNotes = nil
 	a.Tab = tabTranslate
 	a.Mu.Unlock()
 	if win := a.window(); win != nil {

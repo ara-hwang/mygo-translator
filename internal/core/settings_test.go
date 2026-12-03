@@ -34,6 +34,7 @@ func TestSettingsRoundTripsThroughDisk(t *testing.T) {
 	s.TargetLang = "ja"
 	s.Server.CtxSize = 8192
 	s.Prompt.Glossary = "API=>인터페이스"
+	s.Prompt.Explain = true
 	s.Appearance = AppearanceLight
 	s.Desktop.KeepInTray = true
 	s.Desktop.StartWithWindows = true
@@ -46,7 +47,7 @@ func TestSettingsRoundTripsThroughDisk(t *testing.T) {
 	}
 	if loaded.SourceLang != s.SourceLang || loaded.TargetLang != "ja" ||
 		loaded.Server.CtxSize != 8192 || loaded.Prompt.Glossary != s.Prompt.Glossary ||
-		loaded.Appearance != AppearanceLight || !loaded.Desktop.KeepInTray {
+		loaded.Appearance != AppearanceLight || !loaded.Desktop.KeepInTray || !loaded.Prompt.Explain {
 		t.Fatalf("round trip mismatch: %+v", loaded)
 	}
 }

@@ -244,6 +244,9 @@ type PromptSettings struct {
 	UseGlossary bool `json:"use_glossary"`
 	// PreserveDelimiters uses the delimiter-preserving instruction.
 	PreserveDelimiters bool `json:"preserve_delimiters"`
+	// Explain requests Korean notes on the key translation choices after
+	// each translation, as a second request.
+	Explain bool `json:"explain"`
 }
 
 // Appearance is the UI color theme.
@@ -395,6 +398,7 @@ func (s Settings) Sanitized() Settings {
 	san.Prompt.UseGlossary = s.Prompt.UseGlossary
 	san.Prompt.PreserveDelimiters = s.Prompt.PreserveDelimiters
 	san.Prompt.Language = s.Prompt.Language
+	san.Prompt.Explain = s.Prompt.Explain
 	san.Desktop = s.Desktop
 	san.History = s.History.Sanitized()
 	return san
