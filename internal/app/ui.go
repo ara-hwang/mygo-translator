@@ -174,7 +174,7 @@ func (a *App) translateView(c *ui.Context) {
 					ui.Select(c, &a.SourceSelName, sourceLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
 					ui.Box(c).Grow(1)
 					if ui.Button(c, "붙여넣기").Disabled(streaming).Clicked() {
-						text := c.Services().ReadClipboard()
+						text := strings.ReplaceAll(c.Services().ReadClipboard(), "\r\n", "\n")
 						if strings.TrimSpace(text) != "" {
 							a.SourceText = text
 						} else {
