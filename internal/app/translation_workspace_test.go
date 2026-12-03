@@ -1,0 +1,86 @@
+package app
+
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
+	"offline-translator/internal/core"
+)
+
+func workspaceApp() *App {
+	settings := core.DefaultSettings()
+	return &App{
+		settings:      settings,
+		SourceSelName: languageName(settings.SourceLang),
+		TargetSelName: languageName(settings.TargetLang),
+	}
+}
+
+func TestWorkspaceShortcutWithTabFocus(t *testing.T) {
+	a := workspaceApp()
+	tt := ui.NewTester(a.view, 920, 601)
+	if err := tt.Click("번역"); err != nil {
+		t.Fatal(err)
+	}
+	// Empty input reaches validation without starting an inference request.
+	tt.Key(ui.Ctrl, ui.KeyEnter)
+	if a.translateSeq != 1 {
+		t.Fatal("Ctrl+Enter did not reach translation while the tab had focus")
+	}
+	a.Streaming = true
+	tt.Frame()
+	tt.Key(ui.Ctrl, ui.KeyEnter)
+	if a.translateSeq != 1 {
+		t.Fatal("Ctrl+Enter restarted an active translation")
+	}
+}
+
+func TestWorkspacePasteNormalizesWindowsNewlines(t *testing.T) {
+	a := workspaceApp()
+	tt := ui.NewTester(a.view, 920, 601)
+	tt.SetClipboard(strings.Repeat("가", 1998) + "\r\n나")
+	if err := tt.Click("붙여넣기"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsRune(a.SourceText, '\r') || utf8.RuneCountInString(a.SourceText) != 2000 {
+		t.Fatal("clipboard CRLF was not normalized before counting the source")
+	}
+	if ok, reason := core.CanExplain(a.SourceText, "Translation"); !ok {
+		t.Fatalf("a 2000-character Windows source lost its explanation: %s", reason)
+	}
+	tt.SetClipboard(" \r\n ")
+	if err := tt.Click("붙여넣기"); err != nil {
+		t.Fatal(err)
+	}
+	if utf8.RuneCountInString(a.SourceText) != 2000 {
+		t.Fatal("empty clipboard erased the source")
+	}
+}
+
+func TestExpandedExplanationStaysInsideWorkspace(t *testing.T) {
+	for _, size := range [][2]int{{920, 601}, {700, 441}} {
+		a := workspaceApp()
+		a.SourceText = "원문"
+		a.OutputText, a.ExplainFor = "Translation", "Translation"
+		a.ExplainExpanded = true
+		a.ExplainNotes = []string{strings.Repeat("긴 번역 설명입니다. ", 100), "두 번째 설명"}
+		tt := ui.NewTester(a.view, size[0], size[1])
+		panel, panelOK := tt.Find("번역 결과 패널")
+		notes, notesOK := tt.Find("번역 설명 본문")
+		action, actionOK := tt.Find("번역하기")
+		if !panelOK || !notesOK || !actionOK {
+			t.Fatal("workspace controls missing")
+		}
+		if notes.Y+notes.H > panel.Y+panel.H+1 || notes.Y+notes.H > action.Y || notes.H <= 16 {
+			t.Errorf("%v: notes %+v overflow panel %+v or action %+v", size, notes, panel, action)
+		}
+		if err := tt.Click("접기"); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := tt.Find("번역 설명 본문"); ok {
+			t.Fatal("collapsed explanation is still shown")
+		}
+	}
+}

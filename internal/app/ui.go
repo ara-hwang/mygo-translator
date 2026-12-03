@@ -167,7 +167,7 @@ func (a *App) translateView(c *ui.Context) {
 			}
 		})
 		ui.Row(c).Grow(1).MinHeight(0).Gap(12).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).Padding(12).Gap(8).
+			ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "원문").FontSize(11).TextColor(theme.TextMuted)
@@ -197,7 +197,7 @@ func (a *App) translateView(c *ui.Context) {
 					}
 				})
 			})
-			ui.Column(c.Key("result-panel")).Grow(1).MinWidth(0).Padding(12).Gap(8).
+			ui.Column(c.Key("result-panel")).Label("번역 결과 패널").Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "번역").FontSize(11).TextColor(theme.TextMuted)
@@ -259,9 +259,9 @@ func (a *App) explanationView(c *ui.Context) {
 		return
 	}
 	theme := c.Theme()
-	ui.Column(c).Gap(6).Children(func() {
+	ui.Column(c).MinHeight(0).Gap(6).Children(func() {
 		ui.Box(c).Height(1).Background(theme.Border)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "번역 설명").Bold().FontSize(11)
 			if explaining {
 				ui.Text(c, "설명 생성 중…").FontSize(11).TextColor(theme.TextMuted)
@@ -278,7 +278,7 @@ func (a *App) explanationView(c *ui.Context) {
 			}
 		})
 		if a.ExplainExpanded {
-			ui.Scroll(c).MaxHeight(120).Padding(8).Gap(6).Radius(6).Background(theme.Surface).Selectable().Children(func() {
+			ui.Scroll(c).Label("번역 설명 본문").MinHeight(0).MaxHeight(120).Padding(8).Gap(6).Radius(6).Background(theme.Surface).Selectable().Children(func() {
 				for _, note := range notes {
 					ui.Text(c, "• "+note).FontSize(float32(a.textSize() - 1))
 				}
