@@ -59,6 +59,26 @@ func TestWorkspacePasteNormalizesWindowsNewlines(t *testing.T) {
 	}
 }
 
+func TestWorkspaceShortcutDoesNotConsumeOtherTabInput(t *testing.T) {
+	a := workspaceApp()
+	a.Tab = tabHistory
+	recorded := false
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.view(c)
+		ui.Box(c).Size(1, 1).Focusable().AutoFocus().HandleInput(func(event ui.InputEvent) bool {
+			if event.Kind == ui.InputKeyDown && event.Mods == ui.Ctrl && event.Key == ui.KeyEnter {
+				recorded = true
+				return true
+			}
+			return false
+		})
+	}, 920, 601)
+	tt.Key(ui.Ctrl, ui.KeyEnter)
+	if !recorded || a.translateSeq != 0 {
+		t.Fatal("translation shortcut consumed another tab's keyboard input")
+	}
+}
+
 func TestExpandedExplanationStaysInsideWorkspace(t *testing.T) {
 	for _, size := range [][2]int{{920, 601}, {700, 441}} {
 		a := workspaceApp()

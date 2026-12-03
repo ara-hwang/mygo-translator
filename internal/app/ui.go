@@ -69,11 +69,13 @@ func (a *App) view(c *ui.Context) {
 	if a.HotkeyRecording && tab != tabSettings {
 		a.cancelHotkeyRecording()
 	}
-	c.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
-		if a.Tab == tabTranslate && !a.isStreaming() {
-			a.StartTranslate()
-		}
-	})
+	if tab == tabTranslate {
+		c.OnShortcut(ui.Ctrl, ui.KeyEnter, func() {
+			if !a.isStreaming() {
+				a.StartTranslate()
+			}
+		})
+	}
 
 	ui.Column(c).Fill().Children(func() {
 		a.navBar(c)
