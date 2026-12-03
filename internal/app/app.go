@@ -61,7 +61,9 @@ type App struct {
 	OutputText        string
 	OutputStats       string
 	ExplainNotes      []string
+	ExplainFor        string
 	Explaining        bool
+	translateSeq      int
 	Streaming         bool
 	EngineState       core.EngineState
 	EngineLinesRaw    []string

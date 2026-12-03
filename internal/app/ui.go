@@ -208,8 +208,11 @@ func (a *App) explanationView(c *ui.Context) {
 	a.Mu.Lock()
 	notes := append([]string(nil), a.ExplainNotes...)
 	explaining := a.Explaining
+	// Notes explain one translation; once it is edited or replaced they no
+	// longer match the text on screen.
+	current := a.OutputText == a.ExplainFor
 	a.Mu.Unlock()
-	if len(notes) == 0 && !explaining {
+	if !current || (len(notes) == 0 && !explaining) {
 		return
 	}
 	theme := c.Theme()
