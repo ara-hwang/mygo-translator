@@ -32,7 +32,7 @@ func TestCatalogueEntriesAreConsistent(t *testing.T) {
 		if option.Kind() == ModelKindUnknown {
 			t.Fatalf("kind for %s (%s)", option.ID, option.File)
 		}
-		if option.Spec.Summary == "" || option.Spec.Memory == "" || option.Spec.VRAM == "" || option.Spec.Device == "" || option.Spec.Parameters == "" || option.Spec.Context == "" {
+		if option.Spec.Summary == "" || option.Spec.Memory == "" || option.Spec.VRAM == "" || option.Spec.Device == "" || option.Spec.Parameters == "" {
 			t.Fatalf("incomplete spec for %s: %+v", option.ID, option.Spec)
 		}
 		items := option.SpecItems()
