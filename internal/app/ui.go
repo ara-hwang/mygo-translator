@@ -70,18 +70,9 @@ const autoModelLabel = "자동 선택 (권장 모델 우선)"
 // whole frame takes.
 const appFontFamily = "Pretendard Variable"
 
-// applyAppFont makes the frame build with the embedded Pretendard
-// Variable: widgets created after the call take its font, where they set
-// none of their own.
-func applyAppFont(c *ui.Context) {
-	t := *c.Theme()
-	t.Font = appFontFamily
-	c.SetTheme(&t)
-}
-
 // view is the root of the whole window: a tab row and the active tab surface.
 func (a *App) view(c *ui.Context) {
-	applyAppFont(c)
+	applyAppTheme(c)
 	a.noticeLock()
 	a.Mu.Lock()
 	tab := a.Tab
@@ -103,7 +94,8 @@ func (a *App) view(c *ui.Context) {
 		})
 	}
 
-	ui.Column(c).Fill().Children(func() {
+	ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
+		mygoRibbon(c)
 		a.navBar(c, guided)
 		ui.Box(c).Grow(1).MinHeight(0).Children(func() {
 			switch tab {
@@ -126,16 +118,18 @@ func (a *App) view(c *ui.Context) {
 
 // navBar puts the engine state at the right end of the tab row.
 func (a *App) navBar(c *ui.Context, guided bool) {
-	ui.Row(c).PaddingX(10).Gap(8).AlignItems(ui.Center).Children(func() {
+	theme := c.Theme()
+	ui.Row(c).PaddingX(10).Gap(8).AlignItems(ui.Center).
+		Background(theme.Surface.Alpha(0.55)).Children(func() {
 		ui.Tabs(c, &a.Tab, "번역", "모델", "설정", "히스토리")
 		ui.Box(c).Grow(1) // Spacer pushing the engine state right.
 		state := a.engineStateView()
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 			if guided && !state.IsBusy() && !state.IsReady() {
-				ui.Text(c, "●").FontSize(11).TextColor(c.Theme().Warning)
+				ui.Text(c, "●").FontSize(11).TextColor(theme.Warning)
 				ui.Text(c, "첫 설정 필요").FontSize(11)
 			} else {
-				ui.Text(c, "●").FontSize(11).TextColor(engineStatusColor(state.Kind, c.Theme()))
+				ui.Text(c, "●").FontSize(11).TextColor(engineStatusColor(state.Kind, theme))
 				ui.Text(c, a.EngineLabel()).FontSize(11)
 			}
 		})
@@ -148,6 +142,7 @@ func (a *App) navBar(c *ui.Context, guided bool) {
 			ui.Text(c, a.progress().Label()).FontSize(11)
 		}
 	})
+	ui.Box(c).FillWidth().Height(1).Background(theme.Border.Alpha(0.7))
 }
 
 // engineStatusColor uses theme colors so the indicator remains legible in both themes.
