@@ -337,6 +337,18 @@ func (a *App) window() *mygo.Window {
 	return a.win
 }
 
+type relaunchWindow interface {
+	Show()
+	Restore()
+	Focus()
+}
+
+func activateRelaunchedWindow(win relaunchWindow) {
+	win.Show()
+	win.Restore()
+	win.Focus()
+}
+
 // Run is the app entry: single instance lock, theme, window and tray.
 func Run() {
 	a := New()
@@ -360,8 +372,7 @@ func Run() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 	mygo.App.OnSecondInstance(func(args []string, cwd string) {
 		if win := a.window(); win != nil {
-			win.Restore()
-			win.Focus()
+			activateRelaunchedWindow(win)
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {
