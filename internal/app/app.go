@@ -291,7 +291,13 @@ func (a *App) startDoubleTap(combo core.HotkeyCombo) error {
 			if text := winapi.ReadDoubleTapCopy(ctx, baseline); text != "" {
 				mygo.RunOnMain(func() {
 					if ctx.Err() == nil {
-						a.translateCapturedText(text)
+						a.startTranslate(&text)
+						if win := a.window(); win != nil {
+							win.Show()
+							win.Restore()
+							win.Focus()
+							winapi.EnsureForeground(win.NativeHandle())
+						}
 					}
 				})
 			}
