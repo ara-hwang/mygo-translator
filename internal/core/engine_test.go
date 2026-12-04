@@ -1,12 +1,30 @@
 package core
 
 import (
+	"errors"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+const engineHelperAddr = "OFFLINE_TRANSLATOR_TEST_ENGINE_ADDR"
+
+func TestMain(m *testing.M) {
+	if addr := os.Getenv(engineHelperAddr); addr != "" {
+		conn, err := net.Dial("tcp", addr)
+		if err != nil {
+			os.Exit(1)
+		}
+		_, _ = io.Copy(io.Discard, conn)
+		_ = conn.Close()
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 func testConfig(model string) LaunchConfig {
 	return LaunchConfig{
@@ -166,5 +184,44 @@ func TestSupervisorReportsAMissingBinary(t *testing.T) {
 	}
 	if !strings.Contains(*failure, "llama-server") {
 		t.Fatalf("failure = %s", *failure)
+	}
+}
+
+func TestSupervisorShutdownWaitsForChild(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	t.Setenv(engineHelperAddr, listener.Addr().String())
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	supervisor := SpawnSupervisor(filepath.Join(t.TempDir(), "engine.log"))
+	defer supervisor.Shutdown()
+	config := testConfig("model.gguf")
+	config.ServerPath = exe
+	supervisor.Start(config)
+
+	if err := listener.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	child, err := listener.AcceptTCP()
+	if err != nil {
+		t.Fatalf("waiting for the engine process to connect: %v", err)
+	}
+	defer child.Close()
+	supervisor.Shutdown()
+	select {
+	case <-supervisor.done:
+	default:
+		t.Fatal("Shutdown returned before the supervisor finished")
+	}
+	if err := child.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := child.Read(make([]byte, 1)); n != 0 || err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("engine connection should be closed after Shutdown, read returned (%d, %v)", n, err)
 	}
 }

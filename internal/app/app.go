@@ -387,7 +387,10 @@ func Run() {
 	if a.guidedSetup {
 		a.Tab = tabModels
 	}
-	a.supervisor = core.SpawnSupervisor(a.paths.EngineLog())
+	supervisor := core.SpawnSupervisor(a.paths.EngineLog())
+	defer supervisor.Shutdown()
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { supervisor.Shutdown() })
+	a.supervisor = supervisor
 	go a.pumpEvents()
 
 	mygo.App.WhenReady(func() {
@@ -438,7 +441,6 @@ func Run() {
 	if err := mygo.App.Run(); err != nil {
 		fmt.Println(err)
 	}
-	a.StopEngine()
 }
 
 // startedAtLogin hides the first window when a login launch asked for it.
