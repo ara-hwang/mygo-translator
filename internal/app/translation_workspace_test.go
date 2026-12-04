@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -36,9 +38,19 @@ func TestWorkspaceLanguagePickersIncludeHyMT3Languages(t *testing.T) {
 	}
 }
 
+func writeTestModelFile(t *testing.T, dir, name string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte("gguf"), 0o644); err != nil {
+		t.Fatalf("write test model %s: %v", name, err)
+	}
+	return path
+}
+
 func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	a := workspaceApp()
-	hyMT2 := "C:/models/Hy-MT2-1.8B-Q4_K_M.gguf"
+	dir := t.TempDir()
+	hyMT2 := writeTestModelFile(t, dir, "Hy-MT2-1.8B-Q4_K_M.gguf")
 	a.settings.Server.ModelPath = &hyMT2
 	if got := len(a.targetLanguageNames()); got != core.HyMT2LanguageCount {
 		t.Fatalf("Hy-MT2 target count = %d, want %d", got, core.HyMT2LanguageCount)
@@ -47,7 +59,7 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 		t.Fatalf("Hy-MT2 source count = %d, want %d", got, core.HyMT2LanguageCount+1)
 	}
 
-	idx := "C:/models/Index-Translate-2B.Q4_K_M.gguf"
+	idx := writeTestModelFile(t, dir, "Index-Translate-2B.Q4_K_M.gguf")
 	a.settings.Server.ModelPath = &idx
 	if got, want := len(a.targetLanguageNames()), len(core.LanguagesForModel(core.ModelKindIndexTranslate)); got != want {
 		t.Fatalf("Index-Translate target count = %d, want %d", got, want)
@@ -62,6 +74,29 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	if a.settings.SourceLang != "ko" || a.settings.TargetLang != "en" ||
 		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("en") {
 		t.Fatalf("clamped state = (%q/%q, %q/%q)", a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName)
+	}
+}
+
+func TestStoppedEngineIgnoresMissingConfiguredModelPath(t *testing.T) {
+	a := workspaceApp()
+	dir := t.TempDir()
+	missingHyMT2 := filepath.Join(dir, "Hy-MT2-1.8B-Q4_K_M.gguf")
+	hyMT3 := writeTestModelFile(t, dir, "Hy-MT3-7B-Q4_K_M.gguf")
+	a.settings.Server.ModelPath = &missingHyMT2
+	a.ModelFiles = []string{hyMT3}
+	a.EngineState = core.EngineState{Kind: core.EngineReady}
+	a.runningModel = hyMT3
+	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"
+	a.SourceSelName, a.TargetSelName = languageName("el"), languageName("mn-Cyrl")
+
+	stopped := core.EngineState{Kind: core.EngineStopped}
+	a.engineEventSink(core.EngineEvent{State: &stopped})
+
+	if a.activeModelKind() != core.ModelKindHyMT3 {
+		t.Fatalf("activeModelKind = %v, want ModelKindHyMT3", a.activeModelKind())
+	}
+	if a.settings.SourceLang != "el" || a.settings.TargetLang != "mn-Cyrl" {
+		t.Fatalf("languages were overwritten to %q -> %q after engine stop", a.settings.SourceLang, a.settings.TargetLang)
 	}
 }
 

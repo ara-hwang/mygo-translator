@@ -457,7 +457,7 @@ func (a *App) selectedModelShortLocked() string {
 	if (a.EngineState.IsReady() || a.EngineState.IsBusy()) && a.runningModel != "" {
 		return filepath.Base(a.runningModel)
 	}
-	if model := deref(a.settings.Server.ModelPath); model != "" {
+	if model := deref(a.settings.Server.ModelPath); model != "" && fileExists(model) {
 		return filepath.Base(model)
 	}
 	if picked := core.PickModel(a.ModelFiles); picked != "" {
