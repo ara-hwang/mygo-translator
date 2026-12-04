@@ -103,7 +103,7 @@ func (a *App) setupRuntimeView(c *ui.Context) {
 		ui.Text(c, "공식 릴리스에서 PC에 맞는 압축 파일을 내려받아 풀고, "+core.ServerBinary()+" 파일을 선택하세요.").FontSize(12).TextColor(c.Theme().TextMuted)
 		ui.Row(c).Gap(8).Children(func() {
 			if ui.PrimaryButton(c, "런타임 내려받기").Clicked() {
-				if err := mygo.Shell.OpenExternal("https://github.com/ggml-org/llama.cpp/releases"); err != nil {
+				if err := mygo.Shell.OpenExternal("https://github.com/ggml-org/llama.cpp/releases/tag/b12973"); err != nil {
 					c.Toast(err.Error())
 				}
 			}

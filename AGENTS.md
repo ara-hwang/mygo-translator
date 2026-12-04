@@ -13,6 +13,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist\offline-translator.exe
 ```
 
 - llama.cpp 런타임 내려받기: `powershell -ExecutionPolicy Bypass -File scripts\setup-runtime.ps1 -Variant cpu|cuda|vulkan`
+  - 릴리스 변경 시 공식 자산을 직접 내려받아 `scripts/setup-runtime.ps1`의 파일명과 SHA-256을 함께 갱신하고, 빠른 시작 및 첫 실행 안내의 릴리스 링크도 맞춘다. CUDA는 엔진 ZIP과 CUDA DLL ZIP을 모두 검증한다.
 - Go 1.27+이면 별도의 빌드 도구 설치가 필요 없다.
 - exe 아이콘은 저장소 커밋된 `rsrc_windows_amd64.syso`가 `go build` 시 자동으로 링크된다. `resources/icon.ico`를 바꾸면 다음 명령으로 `.syso`를 다시 만들어 커밋한다:
   ```powershell

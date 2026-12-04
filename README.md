@@ -51,12 +51,11 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
    ```
 
 2. **llama.cpp 런타임 준비**
-   [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases)에서 Windows용 zip을 받아 압축을 풀고, `llama-server.exe`와 같은 폴더의 DLL들을 `%LOCALAPPDATA%\offline-translator\runtime\`에 넣습니다.
-   자동으로 받으려면:
+   아래 스크립트는 [llama.cpp b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)의 Windows x64 ZIP을 내려받아, 모든 ZIP의 SHA-256이 일치할 때만 압축을 풀고 `%LOCALAPPDATA%\offline-translator\runtime\`에 설치합니다.
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\setup-runtime.ps1 -Variant cpu
    ```
-   NVIDIA GPU라면 `-Variant cuda`, Vulkan은 `-Variant vulkan`을 사용합니다.
+   NVIDIA GPU라면 `-Variant cuda`(CUDA 12.4; 같은 버전의 CUDA DLL ZIP 포함), Vulkan은 `-Variant vulkan`을 사용합니다. 직접 설치하려면 같은 릴리스에서 백엔드에 맞는 파일을 받아 스크립트에 고정된 SHA-256과 비교한 뒤 압축을 풀고, `llama-server.exe`와 DLL을 같은 런타임 폴더에 넣습니다.
 
 3. **모델 다운로드**
    앱 실행 → **모델** 탭 → `Hy-MT3-1.8B-Q4_K_M.gguf`(권장)의 **설치됨** 여부 확인, 없으면 내려받기. 다운로드가 끝나면 사용할 모델을 선택하고 **모델 적용**을 누른 뒤 엔진을 시작합니다. **자동 선택**은 모델 폴더에서 권장 모델을 우선 선택합니다. 파일을 직접 넣었다면 **목록 새로고침**을 누르세요.
