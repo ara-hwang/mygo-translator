@@ -313,7 +313,7 @@ func TestModelCatalogShowsHardwareFitBadges(t *testing.T) {
 	}
 
 	// refreshLocalModels updates FreeDiskBytes from the models directory volume.
-	a.paths = core.AppPaths{DataDir: t.TempDir()}
+	a.paths = core.AppPathsFromRoot(t.TempDir())
 	a.SystemSpecs.FreeDiskBytes = 1
 	a.refreshLocalModels()
 	if got := a.systemSpecsView().FreeDiskBytes; got <= 1 {
