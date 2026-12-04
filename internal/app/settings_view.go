@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -45,12 +46,12 @@ func (a *App) engineSettingsLocked() bool {
 
 func (a *App) saveSettingsSection(section core.SettingsSection) {
 	a.Mu.Lock()
-	err := a.commitSettingsSection(section)
+	saved, err := a.commitSettingsSection(section, a.registerHotkey)
 	if err != nil {
 		a.Notice = err.Error()
 	}
 	a.Mu.Unlock()
-	if err == nil && section == core.SettingsGeneral {
+	if saved && section == core.SettingsGeneral {
 		mygo.Theme.SetSource(a.themeSource())
 		a.applyDesktop()
 	}
@@ -58,28 +59,27 @@ func (a *App) saveSettingsSection(section core.SettingsSection) {
 }
 
 // Caller holds Mu through validation and persistence.
-func (a *App) commitSettingsSection(section core.SettingsSection) error {
+func (a *App) commitSettingsSection(section core.SettingsSection, registerHotkey func(core.HotkeySettings) error) (bool, error) {
 	if section == core.SettingsEngine && a.engineSettingsLocked() {
-		return fmt.Errorf("엔진을 중지한 뒤 설정을 저장하세요.")
+		return false, fmt.Errorf("엔진을 중지한 뒤 설정을 저장하세요.")
 	}
 	next, err := a.SettingsDraft.Apply(section, a.settings)
 	if err != nil {
-		return err
+		return false, err
 	}
-	hotkeyChanged := section == core.SettingsGeneral &&
-		(next.Hotkey.Enabled != a.settings.Hotkey.Enabled ||
-			next.Hotkey.Enabled && hotkeyAccelerator(next.Hotkey.Combo) != a.hotkeyReq)
+	hotkeyChanged := section == core.SettingsGeneral && a.SettingsDraft.HotkeyChanged(a.settings.Hotkey)
+	var hotkeyErr error
 	if hotkeyChanged {
-		if err := a.registerHotkey(next.Hotkey); err != nil {
-			_ = a.registerHotkey(a.settings.Hotkey)
-			return err
+		if hotkeyErr = registerHotkey(next.Hotkey); hotkeyErr != nil {
+			_ = registerHotkey(a.settings.Hotkey)
+			next.Hotkey = a.settings.Hotkey
 		}
 	}
 	if err := next.Save(a.paths.SettingsFile()); err != nil {
-		if hotkeyChanged {
-			_ = a.registerHotkey(a.settings.Hotkey)
+		if hotkeyChanged && hotkeyErr == nil {
+			_ = registerHotkey(a.settings.Hotkey)
 		}
-		return fmt.Errorf("설정을 저장하지 못했습니다: %v", err)
+		return false, errors.Join(hotkeyErr, fmt.Errorf("설정을 저장하지 못했습니다: %v", err))
 	}
 	switch section {
 	case core.SettingsGeneral:
@@ -94,8 +94,10 @@ func (a *App) commitSettingsSection(section core.SettingsSection) error {
 		a.settings.Server = next.Server
 		a.Notice = "엔진 설정을 저장했습니다. 다음 엔진 시작부터 적용됩니다."
 	}
-	a.resetSettingsDraft(section)
-	return nil
+	if hotkeyErr == nil {
+		a.resetSettingsDraft(section)
+	}
+	return true, hotkeyErr
 }
 
 func hotkeyAccelerator(combo *core.HotkeyCombo) string {

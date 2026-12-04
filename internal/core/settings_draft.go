@@ -56,6 +56,11 @@ func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, err
 	return s, nil
 }
 
+// HotkeyChanged compares the draft with the saved binding, not its registration.
+func (d SettingsDraft) HotkeyChanged(saved HotkeySettings) bool {
+	return d.HotkeyEnabled != saved.Enabled || !sameHotkeyCombo(d.HotkeyCombo, saved.Combo)
+}
+
 // DirtyCount counts edited fields in the requested section.
 func (d SettingsDraft) DirtyCount(section SettingsSection, s Settings) int {
 	var changes []bool
