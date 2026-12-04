@@ -64,7 +64,7 @@ type comObject struct {
 func detectSystemSpecs(modelsDir string) SystemSpecs {
 	specs := SystemSpecs{
 		TotalRAMBytes: detectWindowsRAM(),
-		FreeDiskBytes: detectWindowsFreeDisk(modelsDir),
+		FreeDiskBytes: detectFreeDiskBytes(modelsDir),
 	}
 	vram, name, ok := detectWindowsVRAM()
 	specs.VRAMBytes = vram
@@ -83,7 +83,7 @@ func detectWindowsRAM() uint64 {
 	return st.TotalPhys
 }
 
-func detectWindowsFreeDisk(dir string) uint64 {
+func detectFreeDiskBytes(dir string) uint64 {
 	target := existingParentDir(dir)
 	if target == "" {
 		return 0

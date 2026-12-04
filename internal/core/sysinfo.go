@@ -25,6 +25,12 @@ func DetectSystemSpecs(modelsDir string) SystemSpecs {
 	return detectSystemSpecs(modelsDir)
 }
 
+// DetectFreeDiskBytes queries available free disk space on the volume
+// containing modelsDir without re-querying RAM or GPU hardware.
+func DetectFreeDiskBytes(modelsDir string) uint64 {
+	return detectFreeDiskBytes(modelsDir)
+}
+
 // Summary returns a concise Korean summary of detected local hardware,
 // or an empty string if nothing was detected.
 func (s SystemSpecs) Summary() string {

@@ -13,7 +13,7 @@ import (
 func detectSystemSpecs(modelsDir string) SystemSpecs {
 	return SystemSpecs{
 		TotalRAMBytes: detectUnixRAM(),
-		FreeDiskBytes: detectUnixFreeDisk(modelsDir),
+		FreeDiskBytes: detectFreeDiskBytes(modelsDir),
 	}
 }
 
@@ -39,7 +39,7 @@ func detectUnixRAM() uint64 {
 	return 0
 }
 
-func detectUnixFreeDisk(dir string) uint64 {
+func detectFreeDiskBytes(dir string) uint64 {
 	target := existingParentDir(dir)
 	if target == "" {
 		return 0

@@ -372,11 +372,12 @@ func (a *App) modelsView(c *ui.Context) {
 			}
 		})
 
+		sysSpecs := a.systemSpecsView()
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Text(c, "공식 모델 카탈로그").Bold()
 				ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델별 필요 사양과 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
-				if sysSummary := a.SystemSpecs.Summary(); sysSummary != "" {
+				if sysSummary := sysSpecs.Summary(); sysSummary != "" {
 					ui.Text(c, sysSummary).FontSize(11).TextColor(theme.TextMuted)
 				}
 			})
@@ -446,7 +447,7 @@ func (a *App) modelsView(c *ui.Context) {
 					})
 				}
 				if expanded {
-					modelSpecPanel(c, option, specCols, a.SystemSpecs, installed)
+					modelSpecPanel(c, option, specCols, sysSpecs, installed)
 				}
 				if downloading {
 					progress := a.progress()
@@ -613,6 +614,13 @@ func (a *App) installedOption(option core.ModelOption) bool {
 		}
 	}
 	return false
+}
+
+// systemSpecsView returns a thread-safe snapshot of detected PC hardware specs.
+func (a *App) systemSpecsView() core.SystemSpecs {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	return a.SystemSpecs
 }
 
 // engineStateView returns a copy of the engine state.

@@ -123,11 +123,16 @@ func (a *App) EngineLabel() string {
 	}
 }
 
-// refreshLocalModels rescans the models folder.
+// refreshLocalModels rescans the models folder and updates available disk space.
 func (a *App) refreshLocalModels() {
-	files := core.ScanGGUF(a.paths.ModelsDir())
+	dir := a.paths.ModelsDir()
+	files := core.ScanGGUF(dir)
+	freeDisk := core.DetectFreeDiskBytes(dir)
 	a.Mu.Lock()
 	a.ModelFiles = files
+	if freeDisk > 0 {
+		a.SystemSpecs.FreeDiskBytes = freeDisk
+	}
 	changed := a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
 	if changed {

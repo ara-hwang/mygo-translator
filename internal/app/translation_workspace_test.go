@@ -311,4 +311,12 @@ func TestModelCatalogShowsHardwareFitBadges(t *testing.T) {
 	if _, ok := tt.Find("부족"); !ok {
 		t.Fatal("expected 부족 badge")
 	}
+
+	// refreshLocalModels updates FreeDiskBytes from the models directory volume.
+	a.paths = core.AppPaths{DataDir: t.TempDir()}
+	a.SystemSpecs.FreeDiskBytes = 1
+	a.refreshLocalModels()
+	if got := a.systemSpecsView().FreeDiskBytes; got <= 1 {
+		t.Fatalf("refreshLocalModels did not update FreeDiskBytes: got %d", got)
+	}
 }
