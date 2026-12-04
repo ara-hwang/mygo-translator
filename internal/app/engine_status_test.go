@@ -65,7 +65,7 @@ func TestFailedSetupOffersCatalogWithExistingModel(t *testing.T) {
 	if err := view.Click("다른 모델 선택"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := view.Find("선택한 모델 내려받기 · " + core.RecommendedModel().SizeLabel()); !ok {
+	if _, ok := view.Find("선택한 모델 다운로드 · " + core.RecommendedModel().SizeLabel()); !ok {
 		t.Fatal("model catalog is not accessible after engine startup fails")
 	}
 	if err := view.Click("현재 모델로 돌아가기"); err != nil {

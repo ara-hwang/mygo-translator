@@ -216,6 +216,9 @@ func TestModelCatalogSpecsCollapseAndAdaptToWidth(t *testing.T) {
 	a.ModelSel = autoModelLabel
 
 	tt := ui.NewTester(a.view, 920, 640)
+	if _, ok := tt.Find("다운로드"); !ok {
+		t.Fatal("expected 다운로드 button in model catalog")
+	}
 	if _, ok := tt.Find("필요 RAM"); ok {
 		t.Fatal("model specs should start collapsed")
 	}

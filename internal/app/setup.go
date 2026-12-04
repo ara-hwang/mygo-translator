@@ -102,7 +102,7 @@ func (a *App) setupRuntimeView(c *ui.Context) {
 		ui.Text(c, "번역 엔진을 실행하려면 llama.cpp 런타임이 필요해요.").FontSize(13)
 		ui.Text(c, "공식 릴리스에서 PC에 맞는 압축 파일을 내려받아 풀고, "+core.ServerBinary()+" 파일을 선택하세요.").FontSize(12).TextColor(c.Theme().TextMuted)
 		ui.Row(c).Gap(8).Children(func() {
-			if ui.PrimaryButton(c, "런타임 내려받기").Clicked() {
+			if ui.PrimaryButton(c, "런타임 다운로드").Clicked() {
 				if err := mygo.Shell.OpenExternal("https://github.com/ggml-org/llama.cpp/releases/tag/b12973"); err != nil {
 					c.Toast(err.Error())
 				}
@@ -135,13 +135,13 @@ func (a *App) setupModelView(c *ui.Context, hasModel, downloading bool, progress
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Text(c, selected.FileName()).FontSize(13).Bold().Ellipsis("…")
-				ui.Text(c, "내려받기가 끝나면 모델을 적용하고 엔진 시작으로 이어집니다.").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "다운로드가 끝나면 모델을 적용하고 엔진 시작으로 이어집니다.").FontSize(11).TextColor(t.TextMuted)
 			})
 			if downloading {
 				if ui.Button(c, "취소").Clicked() {
 					a.CancelDownload()
 				}
-			} else if ui.PrimaryButton(c, "선택한 모델 내려받기 · "+selected.SizeLabel()).Clicked() {
+			} else if ui.PrimaryButton(c, "선택한 모델 다운로드 · "+selected.SizeLabel()).Clicked() {
 				a.startDownload(selected, true)
 			}
 		})
