@@ -31,6 +31,9 @@ func (a *App) setupView(c *ui.Context) {
 	progress := a.Download
 	a.Mu.Unlock()
 	step := setup.Step()
+	if a.setupChoosingModel && step == core.SetupStart {
+		step = core.SetupModel
+	}
 	ui.Scroll(c).Fill().Padding(22).Gap(16).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
@@ -46,7 +49,7 @@ func (a *App) setupView(c *ui.Context) {
 		case core.SetupRuntime:
 			a.setupRuntimeView(c)
 		case core.SetupModel:
-			a.setupModelView(c, downloading, progress)
+			a.setupModelView(c, setup.Model != "", downloading, progress)
 		case core.SetupStart:
 			a.setupStartView(c, setup.Model, state, downloading)
 		}
@@ -114,7 +117,7 @@ func (a *App) setupRuntimeView(c *ui.Context) {
 	})
 }
 
-func (a *App) setupModelView(c *ui.Context, downloading bool, progress core.DownloadProgress) {
+func (a *App) setupModelView(c *ui.Context, hasModel, downloading bool, progress core.DownloadProgress) {
 	t := c.Theme()
 	options := core.SetupModels()
 	if _, ok := core.ModelByID(a.setupModelID); !ok {
@@ -154,6 +157,9 @@ func (a *App) setupModelView(c *ui.Context, downloading bool, progress core.Down
 		}
 		if ui.Button(c, details).Clicked() {
 			a.setupDetails = !a.setupDetails
+		}
+		if hasModel && ui.Button(c, "현재 모델로 돌아가기").Disabled(downloading).Clicked() {
+			a.setupChoosingModel = false
 		}
 		ui.Box(c).Grow(1)
 		if ui.Button(c, "이미 받은 .gguf 파일 선택").Disabled(downloading).Clicked() {
@@ -219,6 +225,9 @@ func (a *App) setupStartView(c *ui.Context, model string, state core.EngineState
 			default:
 				if ui.PrimaryButton(c, "엔진 시작").Disabled(downloading).Clicked() {
 					a.StartEngine()
+				}
+				if state.Kind == core.EngineFailed && ui.Button(c, "다른 모델 선택").Disabled(downloading).Clicked() {
+					a.setupChoosingModel = true
 				}
 				if ui.Button(c, "다른 .gguf 파일 선택").Disabled(downloading).Clicked() {
 					a.chooseSetupFile(core.SetupModel)
@@ -286,6 +295,7 @@ func (a *App) useSetupModel(path string) {
 	}
 	a.settings.Server.ModelPath = &path
 	a.ModelSel = path
+	a.setupChoosingModel = false
 	a.Mu.Unlock()
 	a.SaveSettings()
 }

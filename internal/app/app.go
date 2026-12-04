@@ -56,6 +56,7 @@ type App struct {
 	ModelSel            string
 	setupModelID        string
 	setupDetails        bool
+	setupChoosingModel  bool
 
 	Mu                sync.Mutex
 	Tab               int
