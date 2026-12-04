@@ -1,6 +1,9 @@
 package core
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"strings"
+)
 
 type SetupStep int
 
@@ -61,10 +64,25 @@ func (s EngineSetup) LaunchConfig(settings ServerSettings) LaunchConfig {
 }
 
 func SetupModels() []ModelOption {
-	options := []ModelOption{RecommendedModel()}
-	for _, id := range []string{"hy-mt2-1.8b-q8-0", "hy-mt2-7b-q4-k-m"} {
-		if option, ok := ModelByID(id); ok {
-			options = append(options, option)
+	recommended := RecommendedModel()
+	options := []ModelOption{recommended}
+	var largerFamily string
+	if i := strings.LastIndexByte(recommended.Family, '-'); i >= 0 {
+		largerFamily = recommended.Family[:i] + "-7B"
+	}
+	for _, variant := range []struct {
+		family       string
+		quantization string
+	}{
+		{recommended.Family, "Q8_0"},
+		{largerFamily, "Q4_K_M"},
+	} {
+		for _, option := range Catalog {
+			if option.ID != recommended.ID && strings.EqualFold(option.Family, variant.family) &&
+				strings.EqualFold(option.Quantization(), variant.quantization) {
+				options = append(options, option)
+				break
+			}
 		}
 	}
 	return options

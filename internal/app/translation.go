@@ -12,7 +12,7 @@ import (
 // StartTranslate streams a translation into OutputText.
 func (a *App) StartTranslate() {
 	a.Mu.Lock()
-	if (a.Streaming && !a.Explaining) || strings.TrimSpace(a.SourceText) == "" {
+	if a.Streaming && !a.Explaining {
 		a.Mu.Unlock()
 		return
 	}
@@ -62,6 +62,12 @@ func (a *App) StartTranslate() {
 	a.Mu.Unlock()
 	if persist {
 		go settings.Save(a.paths.SettingsFile())
+	}
+
+	// An empty input is expected; the source editor's placeholder carries
+	// the hint, not the notice bar.
+	if strings.TrimSpace(source) == "" {
+		return
 	}
 
 	if ok, message := core.ValidateSource(source); !ok {

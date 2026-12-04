@@ -56,6 +56,15 @@ func TestSetupModels(t *testing.T) {
 	if len(options) != 3 || options[0] != RecommendedModel() {
 		t.Fatalf("unexpected recommendations: %+v", options)
 	}
+	for i, filename := range []string{
+		"Hy-MT3-1.8B-Q4_K_M.gguf",
+		"Hy-MT3-1.8B-Q8_0.gguf",
+		"Hy-MT3-7B-Q4_K_M.gguf",
+	} {
+		if options[i].FileName() != filename {
+			t.Errorf("setup option %d = %q, want %q", i, options[i].FileName(), filename)
+		}
+	}
 	seen := map[string]bool{}
 	for _, option := range options {
 		if catalog, ok := ModelByID(option.ID); !ok || catalog != option || seen[option.ID] {

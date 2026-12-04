@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -119,14 +118,14 @@ func (a *App) setupModelView(c *ui.Context, downloading bool, progress core.Down
 	t := c.Theme()
 	options := core.SetupModels()
 	if _, ok := core.ModelByID(a.setupModelID); !ok {
-		a.setupModelID = core.DefaultModelID
+		a.setupModelID = options[0].ID
 	}
 	selected, _ := core.ModelByID(a.setupModelID)
 	featured := make(map[string]bool, len(options))
 	ui.Row(c).Gap(10).AlignItems(ui.Stretch).Children(func() {
-		for i, option := range options {
+		for _, option := range options {
 			featured[option.ID] = true
-			a.setupModelCard(c.Key(option.ID), option, i, downloading)
+			a.setupModelCard(c.Key(option.ID), option, options[0], downloading)
 		}
 	})
 	setupPanel(c).Children(func() {
@@ -173,10 +172,15 @@ func (a *App) setupModelView(c *ui.Context, downloading bool, progress core.Down
 	}
 }
 
-func (a *App) setupModelCard(c *ui.Context, option core.ModelOption, index int, downloading bool) {
+func (a *App) setupModelCard(c *ui.Context, option, recommended core.ModelOption, downloading bool) {
 	t := c.Theme()
-	badge := [...]string{"기본 권장", "품질 우선", "더 큰 모델"}[index]
-	hardware := [...]string{"일반 PC · CPU", "RAM 4 GB 이상", "RAM 8 GB 이상 또는 GPU"}[index]
+	badge, hardware := "더 큰 모델", "RAM 8 GB 이상 또는 GPU"
+	switch {
+	case option.ID == recommended.ID:
+		badge, hardware = "기본 권장", "일반 PC · CPU"
+	case option.Family == recommended.Family:
+		badge, hardware = "품질 우선", "RAM 4 GB 이상"
+	}
 	border := t.Border
 	if option.ID == a.setupModelID {
 		border = t.Accent
@@ -185,10 +189,9 @@ func (a *App) setupModelCard(c *ui.Context, option core.ModelOption, index int, 
 		ui.Radio(c, &a.setupModelID, option.ID, badge).Disabled(downloading)
 		ui.Text(c, option.Family).FontSize(17).Bold()
 		ui.Text(c, option.Note).FontSize(12).TextColor(t.TextMuted).MinWidth(0).Height(40)
-		quantization := strings.TrimPrefix(strings.TrimSuffix(option.FileName(), ".gguf"), option.Family+"-")
 		setupModelFact(c, "다운로드", option.SizeLabel())
 		setupModelFact(c, "권장 환경", hardware)
-		setupModelFact(c, "파일 형식", quantization)
+		setupModelFact(c, "파일 형식", option.Quantization())
 	})
 }
 

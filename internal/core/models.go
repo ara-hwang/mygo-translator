@@ -27,6 +27,15 @@ type ModelOption struct {
 // FileName is the on-disk file name (the same as in the repository).
 func (m ModelOption) FileName() string { return m.File }
 
+func (m ModelOption) Quantization() string {
+	stem := strings.TrimSuffix(m.File, filepath.Ext(m.File))
+	prefix := m.Family + "-"
+	if len(stem) < len(prefix) || !strings.EqualFold(stem[:len(prefix)], prefix) {
+		return ""
+	}
+	return stem[len(prefix):]
+}
+
 // DownloadURL builds the download URL on a Hugging Face compatible host.
 func (m ModelOption) DownloadURL(base string) string {
 	base = strings.TrimSuffix(base, "/")
