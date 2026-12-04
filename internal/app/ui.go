@@ -48,6 +48,13 @@ func (a *App) sourceLanguageNames() []string {
 	return sourceLanguageNamesFor(a.activeModelKind())
 }
 
+var (
+	chevronDownIcon  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+	chevronUpIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 10l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+	chevronsDownIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4.5l4 3.5 4-3.5M4 8.5l4 3.5 4-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+	chevronsUpIcon   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 7.5l4-3.5 4 3.5M4 11.5l4-3.5 4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+)
+
 // actionInset aligns the bottom-right actions across tabs.
 const actionInset = 12
 
@@ -364,12 +371,15 @@ func (a *App) modelsView(c *ui.Context) {
 				ui.Text(c, "공식 모델 카탈로그").Bold()
 				ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델별 필요 사양과 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
 			})
+			allExpanded := a.allSpecsExpanded()
 			toggleAllLabel := "전체 사양 펼치기"
-			if a.allSpecsExpanded() {
+			toggleAllIcon := chevronsDownIcon
+			if allExpanded {
 				toggleAllLabel = "전체 사양 접기"
+				toggleAllIcon = chevronsUpIcon
 			}
-			if ui.Button(c, toggleAllLabel).Clicked() {
-				a.setAllSpecsExpanded(!a.allSpecsExpanded())
+			if specIconButton(c, "spec-toggle-all", toggleAllIcon, toggleAllLabel) {
+				a.setAllSpecsExpanded(!allExpanded)
 			}
 		})
 		winW, _ := c.Size()
@@ -398,20 +408,22 @@ func (a *App) modelsView(c *ui.Context) {
 					case a.isDownloading():
 						ui.Text(c, "대기 중").FontSize(11).TextColor(theme.TextMuted)
 					default:
-						if ui.Button(c, "내려받기").Clicked() {
+						if ui.Button(c, "다운로드").Clicked() {
 							a.StartDownload(option)
 						}
 					}
 				})
 				specLabel := "사양 보기"
+				specIcon := chevronDownIcon
 				if expanded {
 					specLabel = "사양 접기"
+					specIcon = chevronUpIcon
 				}
 				if specCols == 1 {
 					ui.Text(c, option.Note).FontSize(11).TextColor(theme.TextMuted)
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, option.Spec.Summary).FontSize(11).TextColor(theme.TextMuted).Grow(1).MinWidth(0)
-						if ui.Button(c.Key("spec-toggle-"+option.ID), specLabel).Clicked() {
+						if specIconButton(c, "spec-toggle-"+option.ID, specIcon, specLabel) {
 							a.toggleSpec(option.ID)
 						}
 					})
@@ -419,7 +431,7 @@ func (a *App) modelsView(c *ui.Context) {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 						ui.Text(c, option.Note).FontSize(11).TextColor(theme.TextMuted).Grow(1).MinWidth(0)
 						ui.Text(c, option.Spec.Summary).FontSize(11).TextColor(theme.TextMuted)
-						if ui.Button(c.Key("spec-toggle-"+option.ID), specLabel).Clicked() {
+						if specIconButton(c, "spec-toggle-"+option.ID, specIcon, specLabel) {
 							a.toggleSpec(option.ID)
 						}
 					})
@@ -435,6 +447,22 @@ func (a *App) modelsView(c *ui.Context) {
 			})
 		}
 	})
+}
+
+func specIconButton(c *ui.Context, key string, icon *ui.SVG, label string) bool {
+	theme := c.Theme()
+	btn := ui.ButtonBase(c.Key(key)).
+		Label(label).
+		Tooltip(label).
+		Width(26).Height(26).
+		Radius(6).
+		Border(1, theme.Border).
+		Background(theme.Surface).
+		TextColor(theme.TextMuted)
+	btn.Children(func() {
+		ui.Icon(c, icon).Width(14).Height(14)
+	})
+	return btn.Clicked()
 }
 
 func (a *App) specExpanded(id string) bool {
