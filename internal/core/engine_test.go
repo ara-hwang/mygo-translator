@@ -130,6 +130,23 @@ func TestPicksHyMT3OverHyMT2(t *testing.T) {
 	}
 }
 
+func TestIgnoresMultimodalProjectorSidecars(t *testing.T) {
+	if IsModelFile("Index-Translate-2B.mmproj-Q8_0.gguf") {
+		t.Fatal("mmproj sidecar must not be treated as a model file")
+	}
+	models := []string{
+		"Index-Translate-2B.mmproj-Q8_0.gguf",
+		"Index-Translate-2B.mmproj-f16.gguf",
+		"Hy-MT3-7B-Q4_K_M.gguf",
+	}
+	if got := PickModel(models); filepath.Base(got) != "Hy-MT3-7B-Q4_K_M.gguf" {
+		t.Fatalf("picked %s, want Hy-MT3-7B-Q4_K_M.gguf", got)
+	}
+	if got := PickModel([]string{"Index-Translate-2B.mmproj-Q8_0.gguf"}); got != "" {
+		t.Fatalf("picked projector %s, want empty", got)
+	}
+}
+
 func TestWaitsForHealthToFlipToReady(t *testing.T) {
 	server := sequenceServer(
 		statusStep(503, "loading"),

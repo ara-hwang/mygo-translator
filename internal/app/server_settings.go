@@ -32,7 +32,11 @@ func (a *App) applyModelSelection() {
 		}
 		a.settings.Server.ModelPath = &path
 	}
-	a.Notice = "모델 선택을 저장했습니다. 엔진을 시작하면 적용됩니다."
+	if a.reconcileLanguagesLocked() {
+		a.Notice = "모델 선택을 저장했습니다. 지원하지 않는 언어를 기본 언어로 변경했습니다."
+	} else {
+		a.Notice = "모델 선택을 저장했습니다. 엔진을 시작하면 적용됩니다."
+	}
 	a.Mu.Unlock()
 	a.SaveSettings()
 }

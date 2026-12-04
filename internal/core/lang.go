@@ -123,6 +123,67 @@ var Languages = []Language{
 	{"mn-Cyrl", "Cyrillic Mongolian", "西里尔蒙古语", "몽골어(키릴 문자)"},
 }
 
+// HyMT2LanguageCount is the number of languages supported by Hy-MT2 models;
+// they occupy the leading prefix of Languages.
+const HyMT2LanguageCount = 38
+
+// indexTranslateUnsupported lists codes from Languages that are absent from
+// Index-Translate's official 150-language inventory (Appendix C of arXiv:2609.40181).
+var indexTranslateUnsupported = map[string]bool{
+	"zh-Hant": true, // Traditional Chinese (only zh/zho_Hans and Cantonese yue_Hant are listed)
+	"sa":      true, // Sanskrit
+	"war":     true, // Waray
+}
+
+var indexTranslateLanguages = func() []Language {
+	out := make([]Language, 0, len(Languages)-len(indexTranslateUnsupported))
+	for _, lang := range Languages {
+		if !indexTranslateUnsupported[lang.Code] {
+			out = append(out, lang)
+		}
+	}
+	return out
+}()
+
+// LanguagesForModel returns the slice of languages supported by the given model
+// family. Unknown/custom GGUFs keep the full application language list.
+func LanguagesForModel(kind ModelKind) []Language {
+	switch kind {
+	case ModelKindHyMT2:
+		return Languages[:HyMT2LanguageCount]
+	case ModelKindIndexTranslate:
+		return indexTranslateLanguages
+	default:
+		return Languages
+	}
+}
+
+// ModelSupportsLanguage reports whether the given model family supports code.
+func ModelSupportsLanguage(kind ModelKind, code string) bool {
+	for _, lang := range LanguagesForModel(kind) {
+		if lang.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// ClampLanguagesForModel replaces unsupported source/target codes with the
+// defaults so switching to a narrower model never leaves an invalid selection.
+func ClampLanguagesForModel(kind ModelKind, sourceCode, targetCode string) (src, tgt string, changed bool) {
+	src, tgt = sourceCode, targetCode
+	if !ModelSupportsLanguage(kind, src) {
+		src = DefaultSource().Code
+	}
+	if !ModelSupportsLanguage(kind, tgt) || tgt == src {
+		tgt = DefaultTarget().Code
+		if tgt == src {
+			tgt = DefaultSource().Code
+		}
+	}
+	return src, tgt, src != sourceCode || tgt != targetCode
+}
+
 // ByCode looks a language up by its stable code.
 func ByCode(code string) (Language, bool) {
 	for _, lang := range Languages {

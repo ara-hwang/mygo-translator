@@ -2,8 +2,10 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -129,5 +131,32 @@ func TestCancellingReturnsThePartialTranslation(t *testing.T) {
 	}
 	if !result.Cancelled || result.Text == "" {
 		t.Fatalf("cancelled = %v text = %q", result.Cancelled, result.Text)
+	}
+}
+
+func TestDisableThinkingSetsChatTemplateKwargs(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"안녕\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	endpoint := mustParse(t, server.URL)
+
+	params := DefaultGenParams()
+	params.DisableThinking = true
+	res, err := TranslateStream(ctxOf(t), endpoint, "hy-mt2", params, "Translate", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Text != "안녕" {
+		t.Fatalf("text = %q", res.Text)
+	}
+	kwargs, ok := body["chat_template_kwargs"].(map[string]any)
+	if !ok || kwargs["enable_thinking"] != false {
+		t.Fatalf("chat_template_kwargs = %#v, want enable_thinking=false", body["chat_template_kwargs"])
 	}
 }

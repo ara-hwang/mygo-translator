@@ -37,6 +37,18 @@ func TestStripSpecialTokensWithoutSlicingInsideUtf8(t *testing.T) {
 	}
 }
 
+func TestStripThinkBlocks(t *testing.T) {
+	if got := NormalizeOutput("<think>reasoning</think>\n안녕하세요"); got != "안녕하세요" {
+		t.Fatalf("got %q", got)
+	}
+	if got := NormalizeOutput("<think>streaming thought"); got != "" {
+		t.Fatalf("unclosed think block leaked: %q", got)
+	}
+	if got := NormalizeOutput("hello <think>ignored</think>world"); got != "hello world" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func repeatRune(r rune, n int) string {
 	out := make([]rune, n)
 	for i := range out {

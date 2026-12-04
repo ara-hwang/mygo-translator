@@ -24,8 +24,13 @@ func (a *App) StartEngine() {
 		return
 	}
 	config := setup.LaunchConfig(a.settings.Server)
+	a.runningModel = setup.Model
 	a.EngineState = core.EngineState{Kind: core.EngineStarting}
+	changed := a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
+	if changed {
+		go a.persistSettings()
+	}
 	a.Invalidate()
 	a.supervisor.Start(config)
 }
@@ -60,8 +65,13 @@ func (a *App) StopEngine() { a.supervisor.Stop() }
 // engineEventSink publishes supervisor events into app state.
 func (a *App) engineEventSink(event core.EngineEvent) {
 	if event.State != nil {
+		changed := false
 		a.Mu.Lock()
 		a.EngineState = *event.State
+		if !a.EngineState.IsReady() && !a.EngineState.IsBusy() {
+			a.runningModel = ""
+			changed = a.reconcileLanguagesLocked()
+		}
 		if a.EngineState.IsReady() && a.guidedSetup {
 			a.guidedSetup = false
 			if a.Tab == tabModels {
@@ -69,6 +79,9 @@ func (a *App) engineEventSink(event core.EngineEvent) {
 			}
 		}
 		a.Mu.Unlock()
+		if changed {
+			go a.persistSettings()
+		}
 	}
 	if event.Log != "" {
 		a.Mu.Lock()
@@ -115,5 +128,9 @@ func (a *App) refreshLocalModels() {
 	files := core.ScanGGUF(a.paths.ModelsDir())
 	a.Mu.Lock()
 	a.ModelFiles = files
+	changed := a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
+	if changed {
+		go a.persistSettings()
+	}
 }

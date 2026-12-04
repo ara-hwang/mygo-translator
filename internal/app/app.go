@@ -71,6 +71,7 @@ type App struct {
 	translateSeq      int
 	Streaming         bool
 	EngineState       core.EngineState
+	runningModel      string
 	EngineLinesRaw    []string
 	guidedSetup       bool
 	ModelFiles        []string
@@ -172,18 +173,35 @@ func languageName(code string) string {
 // detect-failure fallback.
 func (a *App) syncLanguageSelects() {
 	a.Mu.Lock()
+	kind := a.activeModelKindLocked()
 	target := languageCodeByName(a.TargetSelName)
 	if a.SourceSelName == autoSourceLabel {
 		a.settings.AutoSource = true
-	} else if source := languageCodeByName(a.SourceSelName); source != "" {
+	} else if source := languageCodeByName(a.SourceSelName); source != "" && core.ModelSupportsLanguage(kind, source) {
 		a.settings.AutoSource = false
 		a.settings.SourceLang = source
 	}
-	if target != "" && target != a.settings.SourceLang {
+	if target != "" && target != a.settings.SourceLang && core.ModelSupportsLanguage(kind, target) {
 		a.settings.TargetLang = target
 	}
+	a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
 	go a.persistSettings()
+}
+
+// reconcileLanguagesLocked ensures the stored and displayed languages are
+// valid for the active model, returning true if either stored code changed.
+func (a *App) reconcileLanguagesLocked() bool {
+	src, tgt, changed := core.ClampLanguagesForModel(a.activeModelKindLocked(), a.settings.SourceLang, a.settings.TargetLang)
+	a.settings.SourceLang = src
+	a.settings.TargetLang = tgt
+	if a.settings.AutoSource {
+		a.SourceSelName = autoSourceLabel
+	} else {
+		a.SourceSelName = languageName(src)
+	}
+	a.TargetSelName = languageName(tgt)
+	return changed
 }
 
 // languageCodeByName resolves a select label back to a stable code.
@@ -341,16 +359,16 @@ func comboToAccelerator(combo core.HotkeyCombo) string {
 // stored manual selection.
 func (a *App) SwapLanguages() {
 	a.Mu.Lock()
+	kind := a.activeModelKindLocked()
 	sourceCode := a.settings.SourceLang
 	if a.SourceSelName == autoSourceLabel {
-		if lang, ok := core.Detect(a.SourceText); ok {
+		if lang, ok := core.Detect(a.SourceText); ok && core.ModelSupportsLanguage(kind, lang.Code) {
 			sourceCode = lang.Code
 		}
 		a.settings.AutoSource = false
 	}
 	a.settings.SourceLang, a.settings.TargetLang = a.settings.TargetLang, sourceCode
-	a.SourceSelName = languageName(a.settings.SourceLang)
-	a.TargetSelName = languageName(a.settings.TargetLang)
+	a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
 	a.SaveSettings()
 }

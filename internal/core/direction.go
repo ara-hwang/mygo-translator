@@ -10,9 +10,15 @@ package core
 // guarantees `sourceCode != targetCode` strictly, so the exchanged pair is
 // never degenerate either.
 func ResolveDirection(text, sourceCode, targetCode string) (src, tgt string, swapped bool) {
+	return ResolveDirectionForModel(ModelKindUnknown, text, sourceCode, targetCode)
+}
+
+// ResolveDirectionForModel behaves like ResolveDirection but ignores detected
+// languages that the active model does not support.
+func ResolveDirectionForModel(kind ModelKind, text, sourceCode, targetCode string) (src, tgt string, swapped bool) {
 	src, tgt = sourceCode, targetCode
 	lang, ok := Detect(text)
-	if !ok || lang.Code == sourceCode {
+	if !ok || !ModelSupportsLanguage(kind, lang.Code) || lang.Code == sourceCode {
 		return src, tgt, false
 	}
 	if lang.Code == targetCode {
