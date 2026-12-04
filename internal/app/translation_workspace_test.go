@@ -18,6 +18,24 @@ func workspaceApp() *App {
 	}
 }
 
+func TestWorkspaceLanguagePickersIncludeHyMT3Languages(t *testing.T) {
+	targets := languageNames()
+	sources := sourceLanguageNames()
+	if len(targets) != 102 || len(sources) != 103 || sources[0] != autoSourceLabel {
+		t.Fatalf("want 102 targets and 103 sources including auto, got %d targets and %d sources", len(targets), len(sources))
+	}
+	for i, lang := range core.Languages {
+		if targets[i] != lang.NameKo || sources[i+1] != lang.NameKo || languageCodeByName(lang.NameKo) != lang.Code {
+			t.Fatalf("picker mapping does not round-trip %q", lang.Code)
+		}
+	}
+	settings := core.DefaultSettings()
+	settings.SourceLang, settings.TargetLang = "kk-Cyrl", "mn-Cyrl"
+	if got := settings.Sanitized(); got.SourceLang != settings.SourceLang || got.TargetLang != settings.TargetLang {
+		t.Fatalf("settings rejected script-specific language codes: %q → %q", got.SourceLang, got.TargetLang)
+	}
+}
+
 func TestWorkspaceShortcutWithTabFocus(t *testing.T) {
 	a := workspaceApp()
 	tt := ui.NewTester(a.view, 920, 601)

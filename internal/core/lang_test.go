@@ -4,29 +4,36 @@ import "testing"
 
 func TestLanguagesHasNoDuplicates(t *testing.T) {
 	seen := map[string]bool{}
-	names := map[string]bool{}
+	englishNames := map[string]bool{}
+	pickerNames := map[string]bool{}
 	for _, l := range Languages {
 		if seen[l.Code] {
 			t.Fatalf("duplicate code %q", l.Code)
 		}
-		if names[l.NameEn] {
+		if englishNames[l.NameEn] || pickerNames[l.NameKo] {
 			t.Fatalf("duplicate name %q", l.NameEn)
 		}
-		if l.NameKo == "" || l.NameZh == "" {
+		if l.NameEn == "" || l.NameKo == "" || l.NameZh == "" {
 			t.Fatalf("empty names for %q", l.Code)
 		}
-		seen[l.Code], names[l.NameEn] = true, true
+		seen[l.Code], englishNames[l.NameEn], pickerNames[l.NameKo] = true, true, true
 	}
 }
 
 func TestLanguagesCoverModelCard(t *testing.T) {
-	if len(Languages) != 38 {
-		t.Fatalf("want 38 languages, got %d", len(Languages))
+	if len(Languages) != 102 {
+		t.Fatalf("want 102 languages, got %d", len(Languages))
 	}
 	for _, code := range []string{
 		"zh", "en", "fr", "pt", "es", "ja", "tr", "ru", "ar", "ko", "th", "it", "de", "vi",
 		"ms", "id", "tl", "hi", "zh-Hant", "pl", "cs", "nl", "km", "my", "fa", "gu", "ur",
 		"te", "mr", "he", "bn", "ta", "uk", "bo", "kk", "mn", "ug", "yue",
+		"el", "ro", "hu", "bg", "sr", "hr", "sk", "sl", "sq", "mk", "be",
+		"lt", "lv", "et", "fi", "sv", "da", "nb", "nn", "is", "ga", "gd",
+		"cy", "ca", "gl", "eu", "af", "lb", "mt", "eo", "yi", "hy", "ka",
+		"az", "uz", "ky", "tk", "tg", "tt", "ba", "ku", "ckb", "ps", "ne",
+		"si", "pa", "sd", "as", "or", "kn", "ml", "sa", "lo", "jv", "su",
+		"ceb", "war", "sw", "am", "so", "mg", "ht", "kk-Cyrl", "mn-Cyrl",
 	} {
 		if _, ok := ByCode(code); !ok {
 			t.Fatalf("missing %q", code)
@@ -102,6 +109,11 @@ func TestResolveDirection(t *testing.T) {
 		{"same as fallback", "안녕하세요", "ko", "en", "ko", "en", false},
 		{"detected other", "こんにちは", "ko", "en", "ja", "en", false},
 		{"detected equals target", "今天天气真好", "ko", "zh", "zh", "ko", true},
+		{"detected Kazakh keeps Cyrillic target", "Сәлеметсіз бе", "ko", "kk-Cyrl", "kk", "kk-Cyrl", false},
+		{"detected Mongolian keeps Cyrillic target", "Түвшин өөрчлөгдлөө", "ko", "mn-Cyrl", "mn", "mn-Cyrl", false},
+		{"detected Kazakh matches legacy target", "Сәлеметсіз бе", "ko", "kk", "kk", "ko", true},
+		{"Russian to Cyrillic Kazakh", "Привет", "ko", "kk-Cyrl", "ru", "kk-Cyrl", false},
+		{"Cyrillic Kazakh to Cyrillic Mongolian", "Сәлеметсіз бе", "ko", "mn-Cyrl", "kk", "mn-Cyrl", false},
 		{"undetected", "Hello world", "ko", "en", "ko", "en", false},
 		{"empty", "", "ko", "en", "ko", "en", false},
 	}
@@ -111,5 +123,27 @@ func TestResolveDirection(t *testing.T) {
 			t.Fatalf("%s: got (%s, %s, %v), want (%s, %s, %v)",
 				tc.name, src, tgt, swapped, tc.wantSrc, tc.wantTgt, tc.wantSwap)
 		}
+	}
+}
+
+func TestResolveDirectionKeepsCyrillicTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name, text, source, target string
+	}{
+		{"Kyrgyz to Cyrillic Mongolian", "Күн", "ko", "mn-Cyrl"},
+		{"Tatar to Cyrillic Kazakh", "Сәлам", "ko", "kk-Cyrl"},
+		{"Kazakh variants", "Сәлеметсіз бе", "kk", "kk-Cyrl"},
+		{"Mongolian variants", "Түвшин өөрчлөгдлөө", "mn", "mn-Cyrl"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := tc.source, tc.target
+			for attempt := 1; attempt <= 2; attempt++ {
+				var swapped bool
+				src, tgt, swapped = ResolveDirection(tc.text, src, tgt)
+				if tgt != tc.target || swapped {
+					t.Errorf("attempt %d: got (%s, %s, %v), want target %s without a swap", attempt, src, tgt, swapped, tc.target)
+				}
+			}
+		})
 	}
 }
