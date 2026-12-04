@@ -93,5 +93,5 @@ func IsLocalModel(path string) bool {
 }
 
 func IsLocalRuntime(path string) bool {
-	return filepath.IsAbs(path) && filepath.Base(path) == ServerBinary() && fileExists(path)
+	return filepath.IsAbs(path) && strings.EqualFold(filepath.Base(path), ServerBinary()) && fileExists(path)
 }

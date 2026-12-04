@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -71,5 +72,15 @@ func TestSetupModels(t *testing.T) {
 			t.Fatalf("setup model is not a unique catalog option: %+v", option)
 		}
 		seen[option.ID] = true
+	}
+}
+
+func TestIsLocalRuntimeAcceptsUppercaseName(t *testing.T) {
+	path := filepath.Join(t.TempDir(), strings.ToUpper(ServerBinary()))
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !IsLocalRuntime(path) {
+		t.Fatalf("existing runtime with uppercase name was rejected: %q", path)
 	}
 }
