@@ -6,6 +6,51 @@ import (
 	"strings"
 )
 
+// ModelKind identifies the translation model family behind a GGUF file.
+type ModelKind int
+
+const (
+	ModelKindUnknown ModelKind = iota
+	ModelKindHyMT3
+	ModelKindHyMT2
+	ModelKindIndexTranslate
+)
+
+// DetectModelKind infers the model family from a GGUF file name or path.
+func DetectModelKind(pathOrName string) ModelKind {
+	name := strings.ToLower(filepath.Base(strings.TrimSpace(pathOrName)))
+	switch {
+	case strings.Contains(name, "hy-mt3") || strings.Contains(name, "hymt3"):
+		return ModelKindHyMT3
+	case strings.Contains(name, "hy-mt2") || strings.Contains(name, "hymt2"):
+		return ModelKindHyMT2
+	case strings.Contains(name, "index-translate") || strings.Contains(name, "indextranslate"):
+		return ModelKindIndexTranslate
+	default:
+		return ModelKindUnknown
+	}
+}
+
+// DisableThinking reports whether the model needs thinking mode explicitly
+// disabled via chat_template_kwargs.
+func (k ModelKind) DisableThinking() bool {
+	return k == ModelKindIndexTranslate
+}
+
+// LanguageSummary returns a short Korean label describing supported language coverage.
+func (k ModelKind) LanguageSummary() string {
+	switch k {
+	case ModelKindHyMT2:
+		return "38개 언어"
+	case ModelKindHyMT3:
+		return "102개 언어"
+	case ModelKindIndexTranslate:
+		return "150개 언어 (앱 102개)"
+	default:
+		return fmt.Sprintf("%d개 언어", len(Languages))
+	}
+}
+
 // ModelOption is one downloadable model file.
 type ModelOption struct {
 	// ID is the stable identifier used by the UI.
@@ -24,16 +69,21 @@ type ModelOption struct {
 	Recommended bool
 }
 
+// Kind returns the model family kind for this catalogue entry.
+func (m ModelOption) Kind() ModelKind { return DetectModelKind(m.File) }
+
 // FileName is the on-disk file name (the same as in the repository).
 func (m ModelOption) FileName() string { return m.File }
 
 func (m ModelOption) Quantization() string {
 	stem := strings.TrimSuffix(m.File, filepath.Ext(m.File))
-	prefix := m.Family + "-"
-	if len(stem) < len(prefix) || !strings.EqualFold(stem[:len(prefix)], prefix) {
-		return ""
+	for _, sep := range []string{"-", "."} {
+		prefix := m.Family + sep
+		if len(stem) >= len(prefix) && strings.EqualFold(stem[:len(prefix)], prefix) {
+			return stem[len(prefix):]
+		}
 	}
-	return stem[len(prefix):]
+	return ""
 }
 
 // DownloadURL builds the download URL on a Hugging Face compatible host.
@@ -49,21 +99,25 @@ func (m ModelOption) SizeLabel() string { return HumanSize(m.SizeBytes) }
 const DefaultModelID = "hy-mt3-1.8b-q4-k-m"
 
 // Catalog is every model this app offers to download, newest family first.
-// File names and sizes come from the Hugging Face repositories
-// (tencent/Hy-MT3-1.8B-GGUF, tencent/Hy-MT3-7B-GGUF, tencent/Hy-MT2-1.8B-GGUF
-// and tencent/Hy-MT2-7B-GGUF). The 30B mixture-of-experts models stay out of
+// File names and sizes come from the official Hugging Face repositories
+// (tencent/Hy-MT3-*-GGUF, IndexTeam/Index-Translate-*-GGUF, and
+// tencent/Hy-MT2-*-GGUF). The 30B mixture-of-experts models stay out of
 // the one-click list: their 4-bit files need roughly 18 GB of RAM/VRAM.
 var Catalog = []ModelOption{
 	{"hy-mt3-1.8b-q4-k-m", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q4_K_M.gguf", 1_348_432_160, "최신 3세대. CPU에서도 빠릅니다. 대부분의 PC에 권장합니다.", true},
 	{"hy-mt3-1.8b-q8-0", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q8_0.gguf", 1_908_528_448, "최신 3세대, 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
 	{"hy-mt3-7b-q4-k-m", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q4_K_M.gguf", 5_145_531_232, "최신 3세대 품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
 	{"hy-mt3-7b-q8-0", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q8_0.gguf", 8_725_748_608, "최신 3세대 7B 최고 품질. RAM 12GB 이상 권장.", false},
-	{"hy-mt2-1.8b-q4-k-m", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q4_K_M.gguf", 1_133_080_448, "이전 세대. 가장 가볍고 CPU에서도 빠릅니다.", false},
-	{"hy-mt2-1.8b-q6-k", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q6_K.gguf", 1_474_785_120, "조금 더 높은 품질, 메모리 여유가 있을 때.", false},
-	{"hy-mt2-1.8b-q8-0", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q8_0.gguf", 1_908_528_192, "거의 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
-	{"hy-mt2-7b-q4-k-m", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "Hy-MT2-7B-Q4_K_M.gguf", 4_624_648_896, "품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
-	{"hy-mt2-7b-q6-k", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q6_K.gguf", 6_164_482_720, "7B 고품질. RAM 10GB 이상 권장.", false},
-	{"hy-mt2-7b-q8-0", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q8_0.gguf", 7_981_928_896, "7B 최고 품질. RAM 12GB 이상 권장.", false},
+	{"index-translate-2b-q4-k-m", "Index-Translate-2B", "IndexTeam/Index-Translate-2B-GGUF", "Index-Translate-2B.Q4_K_M.gguf", 1_312_164_352, "Index-Translate 2B. 용어집·서식 유지에 강한 경량 모델. CPU에서도 빠릅니다.", false},
+	{"index-translate-2b-q8-0", "Index-Translate-2B", "IndexTeam/Index-Translate-2B-GGUF", "Index-Translate-2B.Q8_0.gguf", 2_076_674_560, "Index-Translate 2B 고품질. RAM 4GB 이상 권장.", false},
+	{"index-translate-9b-q4-k-m", "Index-Translate-9B", "IndexTeam/Index-Translate-9B-GGUF", "Index-Translate-9B.Q4_K_M.gguf", 5_780_090_304, "Index-Translate 9B 품질 우선. 용어집·서식·긴 문서 강점. RAM 10GB 이상 또는 GPU 권장.", false},
+	{"index-translate-9b-q8-0", "Index-Translate-9B", "IndexTeam/Index-Translate-9B-GGUF", "Index-Translate-9B.Q8_0.gguf", 9_786_060_224, "Index-Translate 9B 최고 품질. RAM 16GB 이상 권장.", false},
+	{"hy-mt2-1.8b-q4-k-m", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q4_K_M.gguf", 1_133_080_448, "이전 세대(38개 언어). 가장 가볍고 CPU에서도 빠릅니다.", false},
+	{"hy-mt2-1.8b-q6-k", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q6_K.gguf", 1_474_785_120, "이전 세대(38개 언어). 조금 더 높은 품질, 메모리 여유가 있을 때.", false},
+	{"hy-mt2-1.8b-q8-0", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q8_0.gguf", 1_908_528_192, "이전 세대(38개 언어). 거의 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
+	{"hy-mt2-7b-q4-k-m", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "Hy-MT2-7B-Q4_K_M.gguf", 4_624_648_896, "이전 세대(38개 언어). 품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
+	{"hy-mt2-7b-q6-k", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q6_K.gguf", 6_164_482_720, "이전 세대(38개 언어). 7B 고품질. RAM 10GB 이상 권장.", false},
+	{"hy-mt2-7b-q8-0", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q8_0.gguf", 7_981_928_896, "이전 세대(38개 언어). 7B 최고 품질. RAM 12GB 이상 권장.", false},
 }
 
 // ModelByID looks a catalogue entry up by id.

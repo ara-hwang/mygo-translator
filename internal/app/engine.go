@@ -115,5 +115,9 @@ func (a *App) refreshLocalModels() {
 	files := core.ScanGGUF(a.paths.ModelsDir())
 	a.Mu.Lock()
 	a.ModelFiles = files
+	changed := a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
+	if changed {
+		go a.persistSettings()
+	}
 }

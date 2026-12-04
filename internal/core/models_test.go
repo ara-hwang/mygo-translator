@@ -26,10 +26,16 @@ func TestCatalogueEntriesAreConsistent(t *testing.T) {
 		if option.Note == "" {
 			t.Fatalf("note for %s", option.ID)
 		}
+		if option.Quantization() == "" {
+			t.Fatalf("quantization for %s (%s)", option.ID, option.File)
+		}
+		if option.Kind() == ModelKindUnknown {
+			t.Fatalf("kind for %s (%s)", option.ID, option.File)
+		}
 	}
 }
 
-func TestCatalogueListsHyMT3FirstAndKeepsHyMT2(t *testing.T) {
+func TestCatalogueListsHyMT3FirstAndIncludesIndexTranslateAndHyMT2(t *testing.T) {
 	if !strings.HasPrefix(Catalog[0].Family, "Hy-MT3") || !Catalog[0].Recommended {
 		t.Fatalf("first entry = %+v", Catalog[0])
 	}
@@ -43,17 +49,29 @@ func TestCatalogueListsHyMT3FirstAndKeepsHyMT2(t *testing.T) {
 		if option.Recommended {
 			recommended++
 		}
-		if !strings.HasPrefix(option.Repo, "tencent/"+option.Family+"-GGUF") {
-			t.Fatalf("%s repo %s does not match family %s", option.ID, option.Repo, option.Family)
+		wantRepo := "tencent/" + option.Family + "-GGUF"
+		if option.Kind() == ModelKindIndexTranslate {
+			wantRepo = "IndexTeam/" + option.Family + "-GGUF"
+		}
+		if option.Repo != wantRepo {
+			t.Fatalf("%s repo %s does not match expected %s", option.ID, option.Repo, wantRepo)
 		}
 	}
 	if recommended != 1 {
 		t.Fatalf("recommended entries = %d", recommended)
 	}
-	for _, id := range []string{"hy-mt3-1.8b-q4-k-m", "hy-mt3-1.8b-q8-0", "hy-mt3-7b-q4-k-m", "hy-mt3-7b-q8-0", "hy-mt2-1.8b-q4-k-m", "hy-mt2-7b-q8-0"} {
+	for _, id := range []string{
+		"hy-mt3-1.8b-q4-k-m", "hy-mt3-1.8b-q8-0", "hy-mt3-7b-q4-k-m", "hy-mt3-7b-q8-0",
+		"index-translate-2b-q4-k-m", "index-translate-2b-q8-0", "index-translate-9b-q4-k-m", "index-translate-9b-q8-0",
+		"hy-mt2-1.8b-q4-k-m", "hy-mt2-7b-q8-0",
+	} {
 		if !seen[id] {
 			t.Fatalf("missing %s", id)
 		}
+	}
+	idx, ok := ModelByID("index-translate-2b-q4-k-m")
+	if !ok || idx.Quantization() != "Q4_K_M" || !idx.Kind().DisableThinking() {
+		t.Fatalf("index-translate entry = %+v quant=%q", idx, idx.Quantization())
 	}
 }
 

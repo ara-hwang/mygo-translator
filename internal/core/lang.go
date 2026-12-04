@@ -123,6 +123,45 @@ var Languages = []Language{
 	{"mn-Cyrl", "Cyrillic Mongolian", "西里尔蒙古语", "몽골어(키릴 문자)"},
 }
 
+// HyMT2LanguageCount is the number of languages supported by Hy-MT2 models;
+// they occupy the leading prefix of Languages.
+const HyMT2LanguageCount = 38
+
+// LanguagesForModel returns the slice of languages supported by the given model
+// family. Unknown/custom GGUFs keep the full application language list.
+func LanguagesForModel(kind ModelKind) []Language {
+	if kind == ModelKindHyMT2 {
+		return Languages[:HyMT2LanguageCount]
+	}
+	return Languages
+}
+
+// ModelSupportsLanguage reports whether the given model family supports code.
+func ModelSupportsLanguage(kind ModelKind, code string) bool {
+	for _, lang := range LanguagesForModel(kind) {
+		if lang.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// ClampLanguagesForModel replaces unsupported source/target codes with the
+// defaults so switching to a narrower model never leaves an invalid selection.
+func ClampLanguagesForModel(kind ModelKind, sourceCode, targetCode string) (src, tgt string, changed bool) {
+	src, tgt = sourceCode, targetCode
+	if !ModelSupportsLanguage(kind, src) {
+		src = DefaultSource().Code
+	}
+	if !ModelSupportsLanguage(kind, tgt) || tgt == src {
+		tgt = DefaultTarget().Code
+		if tgt == src {
+			tgt = DefaultSource().Code
+		}
+	}
+	return src, tgt, src != sourceCode || tgt != targetCode
+}
+
 // ByCode looks a language up by its stable code.
 func ByCode(code string) (Language, bool) {
 	for _, lang := range Languages {

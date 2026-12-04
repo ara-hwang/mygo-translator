@@ -466,11 +466,16 @@ func ModelScore(name string) int {
 	switch {
 	case strings.Contains(name, "hy-mt3"):
 		score += 25
+	case strings.Contains(name, "index-translate"):
+		score += 22
 	case strings.Contains(name, "hy-mt2"):
 		score += 20
 	}
-	if strings.Contains(name, "1.8b") {
+	switch {
+	case strings.Contains(name, "1.8b"):
 		score += 40
+	case strings.Contains(name, "2b"):
+		score += 35
 	}
 	switch {
 	case strings.Contains(name, "q4_k_m"):
@@ -484,6 +489,9 @@ func ModelScore(name string) int {
 	}
 	if strings.Contains(name, "30b") {
 		score -= 40
+	}
+	if strings.Contains(name, "9b") {
+		score -= 12
 	}
 	if strings.Contains(name, "7b") {
 		score -= 10

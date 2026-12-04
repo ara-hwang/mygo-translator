@@ -36,6 +36,35 @@ func TestWorkspaceLanguagePickersIncludeHyMT3Languages(t *testing.T) {
 	}
 }
 
+func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
+	a := workspaceApp()
+	hyMT2 := "C:/models/Hy-MT2-1.8B-Q4_K_M.gguf"
+	a.settings.Server.ModelPath = &hyMT2
+	if got := len(a.targetLanguageNames()); got != core.HyMT2LanguageCount {
+		t.Fatalf("Hy-MT2 target count = %d, want %d", got, core.HyMT2LanguageCount)
+	}
+	if got := len(a.sourceLanguageNames()); got != core.HyMT2LanguageCount+1 {
+		t.Fatalf("Hy-MT2 source count = %d, want %d", got, core.HyMT2LanguageCount+1)
+	}
+
+	idx := "C:/models/Index-Translate-2B.Q4_K_M.gguf"
+	a.settings.Server.ModelPath = &idx
+	if got := len(a.targetLanguageNames()); got != len(core.Languages) {
+		t.Fatalf("Index-Translate target count = %d, want %d", got, len(core.Languages))
+	}
+
+	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"
+	a.SourceSelName, a.TargetSelName = languageName("el"), languageName("mn-Cyrl")
+	a.settings.Server.ModelPath = &hyMT2
+	if !a.reconcileLanguagesLocked() {
+		t.Fatal("expected unsupported Hy-MT2 languages to clamp")
+	}
+	if a.settings.SourceLang != "ko" || a.settings.TargetLang != "en" ||
+		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("en") {
+		t.Fatalf("clamped state = (%q/%q, %q/%q)", a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName)
+	}
+}
+
 func TestWorkspaceShortcutWithTabFocus(t *testing.T) {
 	a := workspaceApp()
 	tt := ui.NewTester(a.view, 920, 601)

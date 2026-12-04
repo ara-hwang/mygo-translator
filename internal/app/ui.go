@@ -10,24 +10,42 @@ import (
 	"offline-translator/internal/core"
 )
 
-// languageNames is the select option list.
+// languageNames is the full select option list.
 func languageNames() []string {
-	names := make([]string, len(core.Languages))
-	for i, lang := range core.Languages {
+	return languageNamesFor(core.ModelKindUnknown)
+}
+
+func languageNamesFor(kind core.ModelKind) []string {
+	langs := core.LanguagesForModel(kind)
+	names := make([]string, len(langs))
+	for i, lang := range langs {
 		names[i] = lang.NameKo
 	}
 	return names
 }
 
-// sourceLanguageNames is the source select option list: the detect-language
+// sourceLanguageNames is the full source select option list: the detect-language
 // entry followed by every language.
 func sourceLanguageNames() []string {
-	names := make([]string, 0, len(core.Languages)+1)
+	return sourceLanguageNamesFor(core.ModelKindUnknown)
+}
+
+func sourceLanguageNamesFor(kind core.ModelKind) []string {
+	langs := core.LanguagesForModel(kind)
+	names := make([]string, 0, len(langs)+1)
 	names = append(names, autoSourceLabel)
-	for _, lang := range core.Languages {
+	for _, lang := range langs {
 		names = append(names, lang.NameKo)
 	}
 	return names
+}
+
+func (a *App) targetLanguageNames() []string {
+	return languageNamesFor(a.activeModelKind())
+}
+
+func (a *App) sourceLanguageNames() []string {
+	return sourceLanguageNamesFor(a.activeModelKind())
 }
 
 // actionInset aligns the bottom-right actions across tabs.
@@ -158,6 +176,10 @@ func (a *App) translateView(c *ui.Context) {
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "번역").FontSize(18).Bold()
+			if model := a.selectedModelShort(); model != "" {
+				label := fmt.Sprintf("%s · %s", strings.TrimSuffix(model, filepath.Ext(model)), a.activeModelKind().LanguageSummary())
+				ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
+			}
 			ui.Box(c).Grow(1)
 			ui.Text(c, "글자 크기").FontSize(11).TextColor(theme.TextMuted)
 			if ui.Button(c, "A−").Tooltip("글자 크기 줄이기").Clicked() {
@@ -176,7 +198,7 @@ func (a *App) translateView(c *ui.Context) {
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "원문").FontSize(11).TextColor(theme.TextMuted)
-					ui.Select(c, &a.SourceSelName, sourceLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
+					ui.Select(c, &a.SourceSelName, a.sourceLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
 					ui.Box(c).Grow(1)
 					if ui.Button(c, "붙여넣기").Disabled(streaming).Clicked() {
 						text := strings.ReplaceAll(c.Services().ReadClipboard(), "\r\n", "\n")
@@ -206,7 +228,7 @@ func (a *App) translateView(c *ui.Context) {
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, "번역").FontSize(11).TextColor(theme.TextMuted)
-					ui.Select(c, &a.TargetSelName, languageNames()).Width(126).OnChange(a.syncLanguageSelects)
+					ui.Select(c, &a.TargetSelName, a.targetLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
 					ui.Box(c).Grow(1)
 					if ui.Button(c, "결과 복사").Disabled(strings.TrimSpace(a.OutputText) == "").Clicked() {
 						a.CopyTranslation()
@@ -339,7 +361,7 @@ func (a *App) modelsView(c *ui.Context) {
 
 		ui.Column(c).Gap(4).Children(func() {
 			ui.Text(c, "공식 모델 카탈로그").Bold()
-			ui.Text(c, "Tencent Hy-MT3 · Hy-MT2 GGUF · 모델 크기와 권장 사양을 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
+			ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델 크기와 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
 		})
 		for _, option := range core.Catalog {
 			installed := a.installedOption(option)
@@ -352,6 +374,7 @@ func (a *App) modelsView(c *ui.Context) {
 					if option.Recommended {
 						ui.Text(c, "권장").FontSize(11).TextColor(theme.Accent)
 					}
+					ui.Text(c, option.Kind().LanguageSummary()).FontSize(11).TextColor(theme.TextMuted)
 					ui.Text(c, option.SizeLabel()).FontSize(11).TextColor(theme.TextMuted)
 					switch {
 					case downloading:
@@ -426,16 +449,28 @@ func (a *App) engineLogTail() string {
 // selectedModelShort is the file name of the model in use.
 func (a *App) selectedModelShort() string {
 	a.Mu.Lock()
-	model := deref(a.settings.Server.ModelPath)
-	files := a.ModelFiles
-	a.Mu.Unlock()
-	if model != "" {
+	defer a.Mu.Unlock()
+	return a.selectedModelShortLocked()
+}
+
+func (a *App) selectedModelShortLocked() string {
+	if model := deref(a.settings.Server.ModelPath); model != "" {
 		return filepath.Base(model)
 	}
-	if picked := core.PickModel(files); picked != "" {
+	if picked := core.PickModel(a.ModelFiles); picked != "" {
 		return filepath.Base(picked)
 	}
 	return ""
+}
+
+func (a *App) activeModelKind() core.ModelKind {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	return a.activeModelKindLocked()
+}
+
+func (a *App) activeModelKindLocked() core.ModelKind {
+	return core.DetectModelKind(a.selectedModelShortLocked())
 }
 
 // statsText returns the last translation statistics line.

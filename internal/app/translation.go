@@ -41,20 +41,21 @@ func (a *App) startTranslate(captured *string) {
 	}
 	seq := a.translateSeq
 	source := a.SourceText
+	modelKind := a.activeModelKindLocked()
+	persist := a.reconcileLanguagesLocked()
 	targetCode := a.settings.TargetLang
 	promptSettings := a.settings.Prompt
 	generation := a.settings.Generation
-	persist := false
 	// With the source select on 자동 the direction is resolved from the text
 	// before the prompt is built. On a detect failure the stored source and
 	// target pair stays as it is.
 	translateNotice := ""
 	if a.SourceSelName == autoSourceLabel && strings.TrimSpace(source) != "" {
-		if _, ok := core.Detect(source); !ok {
+		if detected, ok := core.Detect(source); !ok || !core.ModelSupportsLanguage(modelKind, detected.Code) {
 			translateNotice = "소스 언어를 인식하지 못했습니다. 원문 언어를 직접 선택해 주세요."
 		} else {
 			oldTarget := a.settings.TargetLang
-			sourceCode, newTarget, swapped := core.ResolveDirection(source, a.settings.SourceLang, a.settings.TargetLang)
+			sourceCode, newTarget, swapped := core.ResolveDirectionForModel(modelKind, source, a.settings.SourceLang, a.settings.TargetLang)
 			if sourceCode != a.settings.SourceLang || newTarget != oldTarget {
 				persist = true
 			}
@@ -124,7 +125,9 @@ func (a *App) startTranslate(captured *string) {
 			a.Mu.Unlock()
 			a.Invalidate()
 		}
-		result, err := core.TranslateStream(ctx, endpoint, model, core.GenParamsFrom(generation), prompt, onDelta)
+		genParams := core.GenParamsFrom(generation)
+		genParams.DisableThinking = modelKind.DisableThinking()
+		result, err := core.TranslateStream(ctx, endpoint, model, genParams, prompt, onDelta)
 		explain := false
 		a.Mu.Lock()
 		if a.translateSeq != seq {
@@ -176,7 +179,7 @@ func (a *App) startTranslate(captured *string) {
 		a.Mu.Unlock()
 		a.Invalidate()
 		if explain {
-			a.explainTranslation(ctx, seq, endpoint, model, generation, source, translation, settings.SourceLang, targetCode)
+			a.explainTranslation(ctx, seq, endpoint, model, modelKind, generation, source, translation, settings.SourceLang, targetCode)
 		}
 	}()
 }
@@ -184,7 +187,7 @@ func (a *App) startTranslate(captured *string) {
 // explainTranslation streams Korean notes on the key translation choices
 // into ExplainNotes. A failure only sets the notice; the translation stays.
 // Once a newer translation started (seq moved on) the notes are dropped.
-func (a *App) explainTranslation(ctx context.Context, seq int, endpoint core.Endpoint, model string, generation core.GenerationSettings, source, translation, sourceCode, targetCode string) {
+func (a *App) explainTranslation(ctx context.Context, seq int, endpoint core.Endpoint, model string, modelKind core.ModelKind, generation core.GenerationSettings, source, translation, sourceCode, targetCode string) {
 	sourceLang, ok := core.ByCode(sourceCode)
 	if !ok {
 		sourceLang = core.DefaultSource()
@@ -195,6 +198,7 @@ func (a *App) explainTranslation(ctx context.Context, seq int, endpoint core.End
 	}
 	prompt := core.BuildExplanationPrompt(source, translation, sourceLang, target)
 	params := core.GenParamsFrom(generation)
+	params.DisableThinking = modelKind.DisableThinking()
 	if params.MaxTokens > core.ExplanationMaxTokens {
 		params.MaxTokens = core.ExplanationMaxTokens
 	}

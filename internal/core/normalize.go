@@ -10,8 +10,31 @@ import "strings"
 // answer in quotes. Those are removed here so the UI never shows plumbing.
 func NormalizeOutput(raw string) string {
 	text := strings.ReplaceAll(raw, "\r\n", "\n")
+	text = stripThinkBlocks(text)
 	text = StripSpecialTokens(text)
 	return strings.TrimSpace(text)
+}
+
+func stripThinkBlocks(input string) string {
+	const openTag = "<think>"
+	const closeTag = "</think>"
+	var out strings.Builder
+	rest := input
+	for {
+		start := strings.Index(rest, openTag)
+		if start < 0 {
+			out.WriteString(rest)
+			break
+		}
+		out.WriteString(rest[:start])
+		afterOpen := rest[start+len(openTag):]
+		end := strings.Index(afterOpen, closeTag)
+		if end < 0 {
+			break
+		}
+		rest = afterOpen[end+len(closeTag):]
+	}
+	return out.String()
 }
 
 // knownTokenPrefixes marks chat-template control tokens such as

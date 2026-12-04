@@ -94,11 +94,12 @@ func (e Endpoint) String() string {
 
 // GenerationParams carries the sampling options sent with each request.
 type GenerationParams struct {
-	Temperature   float64
-	TopP          float64
-	TopK          int
-	RepeatPenalty float64
-	MaxTokens     int
+	Temperature     float64
+	TopP            float64
+	TopK            int
+	RepeatPenalty   float64
+	MaxTokens       int
+	DisableThinking bool
 }
 
 // GenParamsFrom converts generation settings into request parameters.
@@ -226,7 +227,7 @@ func TranslateStream(
 	started := time.Now()
 	result := &TranslationResult{}
 
-	payload, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"model":          model,
 		"messages":       []map[string]string{{"role": "user", "content": prompt}},
 		"temperature":    params.Temperature,
@@ -237,7 +238,11 @@ func TranslateStream(
 		"stream":         true,
 		"stream_options": map[string]bool{"include_usage": true},
 		"cache_prompt":   true,
-	})
+	}
+	if params.DisableThinking {
+		body["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return nil, httpChatError(err)
 	}

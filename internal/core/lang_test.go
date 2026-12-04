@@ -147,3 +147,29 @@ func TestResolveDirectionKeepsCyrillicTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestLanguagesForModelAndClamp(t *testing.T) {
+	if got := len(LanguagesForModel(ModelKindHyMT2)); got != HyMT2LanguageCount {
+		t.Fatalf("Hy-MT2 count = %d, want %d", got, HyMT2LanguageCount)
+	}
+	if got := len(LanguagesForModel(ModelKindHyMT3)); got != len(Languages) {
+		t.Fatalf("Hy-MT3 count = %d, want %d", got, len(Languages))
+	}
+	if got := len(LanguagesForModel(ModelKindIndexTranslate)); got != len(Languages) {
+		t.Fatalf("Index-Translate count = %d, want %d", got, len(Languages))
+	}
+	if ModelSupportsLanguage(ModelKindHyMT2, "el") || ModelSupportsLanguage(ModelKindHyMT2, "mn-Cyrl") {
+		t.Fatal("Hy-MT2 must not claim Hy-MT3-only languages")
+	}
+	if !ModelSupportsLanguage(ModelKindHyMT2, "ko") || !ModelSupportsLanguage(ModelKindHyMT2, "en") {
+		t.Fatal("Hy-MT2 must support core languages")
+	}
+	src, tgt, changed := ClampLanguagesForModel(ModelKindHyMT2, "el", "mn-Cyrl")
+	if !changed || src != "ko" || tgt != "en" {
+		t.Fatalf("clamped = (%q, %q, %v), want (ko, en, true)", src, tgt, changed)
+	}
+	src, tgt, changed = ClampLanguagesForModel(ModelKindHyMT2, "en", "el")
+	if !changed || src != "en" || tgt != "ko" {
+		t.Fatalf("clamped target collision = (%q, %q, %v), want (en, ko, true)", src, tgt, changed)
+	}
+}
