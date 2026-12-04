@@ -41,7 +41,15 @@ Source: "..\scripts\setup-runtime.ps1"; DestDir: "{app}\scripts"; Flags: ignorev
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\offline-translator.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\offline-translator.exe"; Tasks: desktopicon
 
+[Run]
+; Start the app as the signed-in user, not with the installer's admin token.
+Filename: "{app}\offline-translator.exe"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
 [Registry]
-; The app itself writes this value (mygo SetOpenAtLogin, the Run key) under
-; the app identifier from mygo.json; delete it on uninstall.
+; The app itself writes these values (mygo SetOpenAtLogin, the Run key and
+; Task Manager's StartupApproved state) and names them by its mygo package
+; identifier, or by its app name in a plain `go build`; delete both on uninstall.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#AppName}"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "app.offlinetranslator"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "{#AppName}"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "app.offlinetranslator"; Flags: uninsdeletevalue
