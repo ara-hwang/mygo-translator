@@ -49,8 +49,8 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 
 	idx := "C:/models/Index-Translate-2B.Q4_K_M.gguf"
 	a.settings.Server.ModelPath = &idx
-	if got := len(a.targetLanguageNames()); got != len(core.Languages) {
-		t.Fatalf("Index-Translate target count = %d, want %d", got, len(core.Languages))
+	if got, want := len(a.targetLanguageNames()), len(core.LanguagesForModel(core.ModelKindIndexTranslate)); got != want {
+		t.Fatalf("Index-Translate target count = %d, want %d", got, want)
 	}
 
 	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"

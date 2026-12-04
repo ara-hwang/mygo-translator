@@ -155,8 +155,13 @@ func TestLanguagesForModelAndClamp(t *testing.T) {
 	if got := len(LanguagesForModel(ModelKindHyMT3)); got != len(Languages) {
 		t.Fatalf("Hy-MT3 count = %d, want %d", got, len(Languages))
 	}
-	if got := len(LanguagesForModel(ModelKindIndexTranslate)); got != len(Languages) {
-		t.Fatalf("Index-Translate count = %d, want %d", got, len(Languages))
+	if got := len(LanguagesForModel(ModelKindIndexTranslate)); got != len(Languages)-3 {
+		t.Fatalf("Index-Translate count = %d, want %d", got, len(Languages)-3)
+	}
+	for _, code := range []string{"zh-Hant", "sa", "war"} {
+		if ModelSupportsLanguage(ModelKindIndexTranslate, code) {
+			t.Fatalf("Index-Translate must not claim unsupported language %q", code)
+		}
 	}
 	if ModelSupportsLanguage(ModelKindHyMT2, "el") || ModelSupportsLanguage(ModelKindHyMT2, "mn-Cyrl") {
 		t.Fatal("Hy-MT2 must not claim Hy-MT3-only languages")
@@ -164,7 +169,11 @@ func TestLanguagesForModelAndClamp(t *testing.T) {
 	if !ModelSupportsLanguage(ModelKindHyMT2, "ko") || !ModelSupportsLanguage(ModelKindHyMT2, "en") {
 		t.Fatal("Hy-MT2 must support core languages")
 	}
-	src, tgt, changed := ClampLanguagesForModel(ModelKindHyMT2, "el", "mn-Cyrl")
+	src, tgt, changed := ClampLanguagesForModel(ModelKindIndexTranslate, "zh-Hant", "sa")
+	if !changed || src != "ko" || tgt != "en" {
+		t.Fatalf("Index-Translate clamped = (%q, %q, %v), want (ko, en, true)", src, tgt, changed)
+	}
+	src, tgt, changed = ClampLanguagesForModel(ModelKindHyMT2, "el", "mn-Cyrl")
 	if !changed || src != "ko" || tgt != "en" {
 		t.Fatalf("clamped = (%q, %q, %v), want (ko, en, true)", src, tgt, changed)
 	}

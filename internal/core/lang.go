@@ -127,13 +127,35 @@ var Languages = []Language{
 // they occupy the leading prefix of Languages.
 const HyMT2LanguageCount = 38
 
+// indexTranslateUnsupported lists codes from Languages that are absent from
+// Index-Translate's official 150-language inventory (Appendix C of arXiv:2609.40181).
+var indexTranslateUnsupported = map[string]bool{
+	"zh-Hant": true, // Traditional Chinese (only zh/zho_Hans and Cantonese yue_Hant are listed)
+	"sa":      true, // Sanskrit
+	"war":     true, // Waray
+}
+
+var indexTranslateLanguages = func() []Language {
+	out := make([]Language, 0, len(Languages)-len(indexTranslateUnsupported))
+	for _, lang := range Languages {
+		if !indexTranslateUnsupported[lang.Code] {
+			out = append(out, lang)
+		}
+	}
+	return out
+}()
+
 // LanguagesForModel returns the slice of languages supported by the given model
 // family. Unknown/custom GGUFs keep the full application language list.
 func LanguagesForModel(kind ModelKind) []Language {
-	if kind == ModelKindHyMT2 {
+	switch kind {
+	case ModelKindHyMT2:
 		return Languages[:HyMT2LanguageCount]
+	case ModelKindIndexTranslate:
+		return indexTranslateLanguages
+	default:
+		return Languages
 	}
-	return Languages
 }
 
 // ModelSupportsLanguage reports whether the given model family supports code.

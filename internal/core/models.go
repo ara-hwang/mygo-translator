@@ -45,7 +45,7 @@ func (k ModelKind) LanguageSummary() string {
 	case ModelKindHyMT3:
 		return "102개 언어"
 	case ModelKindIndexTranslate:
-		return "150개 언어 (앱 102개)"
+		return fmt.Sprintf("150개 언어 (앱 %d개)", len(LanguagesForModel(k)))
 	default:
 		return fmt.Sprintf("%d개 언어", len(Languages))
 	}
