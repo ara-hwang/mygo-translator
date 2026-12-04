@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"offline-translator/internal/core"
+	"offline-translator/internal/winapi"
 )
 
 var settingsSections = [...]struct {
@@ -262,6 +263,14 @@ func (a *App) generalSettingsView(c *ui.Context) {
 		settingsRow(c, "선택한 텍스트 번역", "다른 앱에서 텍스트를 선택하고 단축키를 누르세요.", false, func() {
 			a.hotkeySettingsControl(c)
 		})
+		if winapi.SupportsDoubleTap {
+			settingsDivider(c)
+			const label = "복사 단축키 두 번 누르기"
+			combo := comboToAccelerator(a.settings.Hotkey.DoubleTapCombo())
+			settingsRow(c, label, combo+"에서 보조 키를 누른 채 마지막 키를 빠르게 두 번 누르세요.", !d.HotkeyEnabled, func() {
+				ui.Switch(c, &d.DoubleTapEnabled).Label(label).Shrink(0).Disabled(!d.HotkeyEnabled)
+			})
+		}
 	})
 	settingsCard(c, func() {
 		settingsSwitch(c, "번역 히스토리 저장", "기본은 꺼짐 · 켜면 완료된 번역을 이 컴퓨터에만 저장해요.", &d.History.Enabled)

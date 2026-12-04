@@ -2,6 +2,27 @@ package core
 
 import "testing"
 
+func TestSettingsDraftDoubleTap(t *testing.T) {
+	saved := DefaultSettings()
+	if saved.Hotkey.DoubleTapEnabled || saved.Hotkey.DoubleTapCombo() != (HotkeyCombo{Ctrl: true, Key: "c"}) {
+		t.Fatalf("unexpected defaults: %+v", saved.Hotkey)
+	}
+	var draft SettingsDraft
+	draft.Revert(SettingsGeneral, saved)
+	draft.DoubleTapEnabled = true
+	if !draft.HotkeyChanged(saved.Hotkey) || draft.DirtyCount(SettingsGeneral, saved) != 1 {
+		t.Fatal("new toggle should make only the general section dirty")
+	}
+	next, err := draft.Apply(SettingsGeneral, saved)
+	if err != nil || !next.Hotkey.DoubleTapEnabled || next.Hotkey.DoubleTapCombo() != saved.Hotkey.DoubleTapCombo() {
+		t.Fatalf("toggle changed the binding or was not saved: %+v (%v)", next.Hotkey, err)
+	}
+	draft.Revert(SettingsGeneral, saved)
+	if draft.DoubleTapEnabled || draft.HotkeyChanged(saved.Hotkey) {
+		t.Fatal("revert did not reset the toggle")
+	}
+}
+
 func TestSettingsDraftScopesChanges(t *testing.T) {
 	saved := DefaultSettings()
 	var draft SettingsDraft

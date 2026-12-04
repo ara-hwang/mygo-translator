@@ -10,13 +10,14 @@ const (
 
 // SettingsDraft isolates edits from the settings currently in use.
 type SettingsDraft struct {
-	Appearance    Appearance
-	Desktop       DesktopSettings
-	History       HistorySettings
-	HotkeyEnabled bool
-	HotkeyCombo   *HotkeyCombo
-	Prompt        PromptSettings
-	ServerForm    ServerForm
+	Appearance       Appearance
+	Desktop          DesktopSettings
+	History          HistorySettings
+	HotkeyEnabled    bool
+	HotkeyCombo      *HotkeyCombo
+	DoubleTapEnabled bool
+	Prompt           PromptSettings
+	ServerForm       ServerForm
 }
 
 // Revert reloads one section without discarding edits in the other sections.
@@ -25,6 +26,7 @@ func (d *SettingsDraft) Revert(section SettingsSection, s Settings) {
 	case SettingsGeneral:
 		d.Appearance, d.Desktop, d.History = s.Appearance, s.Desktop, s.History
 		d.HotkeyEnabled = s.Hotkey.Enabled
+		d.DoubleTapEnabled = s.Hotkey.DoubleTapEnabled
 		d.HotkeyCombo = nil
 		if s.Hotkey.Combo != nil {
 			combo := *s.Hotkey.Combo
@@ -43,6 +45,7 @@ func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, err
 	case SettingsGeneral:
 		s.Appearance, s.Desktop, s.History = d.Appearance, d.Desktop, d.History
 		s.Hotkey.Enabled, s.Hotkey.Combo = d.HotkeyEnabled, sanitizeHotkeyCombo(d.HotkeyCombo)
+		s.Hotkey.DoubleTapEnabled = d.DoubleTapEnabled
 	case SettingsTranslation:
 		s.Prompt = d.Prompt
 		s.Prompt = s.Sanitized().Prompt
@@ -58,7 +61,8 @@ func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, err
 
 // HotkeyChanged compares the draft with the saved binding, not its registration.
 func (d SettingsDraft) HotkeyChanged(saved HotkeySettings) bool {
-	return d.HotkeyEnabled != saved.Enabled || !sameHotkeyCombo(d.HotkeyCombo, saved.Combo)
+	return d.HotkeyEnabled != saved.Enabled || !sameHotkeyCombo(d.HotkeyCombo, saved.Combo) ||
+		d.DoubleTapEnabled != saved.DoubleTapEnabled
 }
 
 // DirtyCount counts edited fields in the requested section.
@@ -72,6 +76,7 @@ func (d SettingsDraft) DirtyCount(section SettingsSection, s Settings) int {
 			d.Desktop.StartWithWindows != s.Desktop.StartWithWindows,
 			d.HotkeyEnabled != s.Hotkey.Enabled,
 			!sameHotkeyCombo(d.HotkeyCombo, s.Hotkey.Combo),
+			d.DoubleTapEnabled != s.Hotkey.DoubleTapEnabled,
 			d.History.Enabled != s.History.Enabled,
 			d.History.RetentionDays != s.History.RetentionDays,
 		}

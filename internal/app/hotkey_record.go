@@ -3,17 +3,13 @@ package app
 import (
 	"fmt"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"offline-translator/internal/core"
 )
 
 // startHotkeyRecording releases the existing binding so it can be recorded again.
 func (a *App) startHotkeyRecording() {
-	if a.hotkeyReq != "" {
-		mygo.GlobalShortcut.Unregister(a.hotkeyReq)
-		a.hotkeyReq = ""
-	}
+	a.unregisterHotkeys()
 	a.HotkeyRecording = true
 	a.Invalidate()
 }
