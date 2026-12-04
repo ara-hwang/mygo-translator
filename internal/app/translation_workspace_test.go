@@ -65,6 +65,29 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	}
 }
 
+func TestRunningEngineKeepsLanguageFilterWhenNewModelDownloaded(t *testing.T) {
+	a := workspaceApp()
+	a.settings.Server.ModelPath = nil
+	a.ModelFiles = []string{"C:/models/Hy-MT3-7B-Q4_K_M.gguf"}
+	a.EngineState = core.EngineState{Kind: core.EngineReady}
+	a.runningModel = "C:/models/Hy-MT3-7B-Q4_K_M.gguf"
+	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"
+	a.SourceSelName, a.TargetSelName = languageName("el"), languageName("mn-Cyrl")
+
+	// Adding a higher-scoring auto-pick model (Hy-MT2-1.8B) must not clamp
+	// languages while the engine is still running Hy-MT3-7B.
+	a.ModelFiles = append(a.ModelFiles, "C:/models/Hy-MT2-1.8B-Q4_K_M.gguf")
+	if a.reconcileLanguagesLocked() {
+		t.Fatal("downloading a model must not change languages while another model is running")
+	}
+	if a.activeModelKind() != core.ModelKindHyMT3 {
+		t.Fatalf("activeModelKind = %v, want ModelKindHyMT3", a.activeModelKind())
+	}
+	if a.settings.SourceLang != "el" || a.settings.TargetLang != "mn-Cyrl" {
+		t.Fatalf("languages changed to %q -> %q", a.settings.SourceLang, a.settings.TargetLang)
+	}
+}
+
 func TestWorkspaceShortcutWithTabFocus(t *testing.T) {
 	a := workspaceApp()
 	tt := ui.NewTester(a.view, 920, 601)

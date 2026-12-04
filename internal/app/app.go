@@ -71,6 +71,7 @@ type App struct {
 	translateSeq      int
 	Streaming         bool
 	EngineState       core.EngineState
+	runningModel      string
 	EngineLinesRaw    []string
 	guidedSetup       bool
 	ModelFiles        []string
