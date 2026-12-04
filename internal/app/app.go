@@ -52,11 +52,12 @@ type App struct {
 	history             []core.HistoryEntry
 	historyFailed       bool
 	HistoryRetentionSel string
-	ServerForm          core.ServerForm
-	ModelSel            string
-	setupModelID        string
-	setupDetails        bool
-	setupChoosingModel  bool
+	core.SettingsDraft
+	settingsSection    core.SettingsSection
+	ModelSel           string
+	setupModelID       string
+	setupDetails       bool
+	setupChoosingModel bool
 
 	Mu                sync.Mutex
 	Tab               int
@@ -78,7 +79,7 @@ type App struct {
 	Notice            string
 	SourceSelName     string
 	TargetSelName     string
-	AppearanceSel     string
+	AppearanceSel     int
 	PromptLanguageSel string
 	HotkeyRecording   bool
 
@@ -86,12 +87,11 @@ type App struct {
 	win        *mygo.Window
 	invalidate func()
 
-	supervisor    *core.Supervisor
-	hotkeyReq     string
-	appearanceIdx int
-	cancelMu      sync.Mutex
-	translateC    context.CancelFunc
-	downloadC     context.CancelFunc
+	supervisor *core.Supervisor
+	hotkeyReq  string
+	cancelMu   sync.Mutex
+	translateC context.CancelFunc
+	downloadC  context.CancelFunc
 }
 
 // New creates the application state and loads settings.
@@ -108,7 +108,6 @@ func New() *App {
 	} else {
 		a.pruneHistoryLocked()
 	}
-	a.HistoryRetentionSel = historyRetentionName(a.settings.History.RetentionDays)
 	// AutoSource keeps the source select on 자동 across restarts; its stored
 	// concrete language stays as the detect-failure fallback.
 	if a.settings.AutoSource {
@@ -117,9 +116,9 @@ func New() *App {
 		a.SourceSelName = languageName(a.settings.SourceLang)
 	}
 	a.TargetSelName = languageName(a.settings.TargetLang)
-	a.AppearanceSel = appearanceName(a.settings.Appearance)
-	a.PromptLanguageSel = promptLanguageName(a.settings.Prompt.Language)
-	a.ServerForm = core.NewServerForm(a.settings.Server)
+	a.resetSettingsDraft(core.SettingsGeneral)
+	a.resetSettingsDraft(core.SettingsTranslation)
+	a.resetSettingsDraft(core.SettingsEngine)
 	a.ModelSel = deref(a.settings.Server.ModelPath)
 	if a.ModelSel == "" {
 		a.ModelSel = autoModelLabel
@@ -167,18 +166,6 @@ func languageName(code string) string {
 	return core.Languages[languageIndexOf(code)].NameKo
 }
 
-// appearanceName maps the stored appearance onto the select label.
-func appearanceName(a core.Appearance) string {
-	switch a {
-	case core.AppearanceLight:
-		return "라이트"
-	case core.AppearanceDark:
-		return "다크"
-	default:
-		return "시스템"
-	}
-}
-
 // syncLanguageSelects copies the select names back into the settings. The
 // 자동 entry only flips AutoSource: the stored source language stays as the
 // detect-failure fallback.
@@ -194,9 +181,8 @@ func (a *App) syncLanguageSelects() {
 	if target != "" && target != a.settings.SourceLang {
 		a.settings.TargetLang = target
 	}
-	settings := a.settings
 	a.Mu.Unlock()
-	go settings.Save(a.paths.SettingsFile())
+	go a.persistSettings()
 }
 
 // languageCodeByName resolves a select label back to a stable code.
@@ -212,24 +198,23 @@ func languageCodeByName(name string) string {
 // SaveSettings persists the current settings asynchronously and re-applies
 // desktop behavior and hotkeys.
 func (a *App) SaveSettings() {
-	a.Mu.Lock()
-	settings := a.settings
-	a.Mu.Unlock()
-	go func() {
-		if err := settings.Save(a.paths.SettingsFile()); err != nil {
-			a.Mu.Lock()
-			a.settingsMsgLocked(fmt.Sprintf("설정을 저장하지 못했습니다: %v", err))
-			a.Mu.Unlock()
-			a.Invalidate()
-		}
-	}()
+	go a.persistSettings()
 	a.applyDesktop()
 	a.applyHotkey()
 	a.Invalidate()
 }
 
-// settingsMsgLocked sets Notice; caller holds or re-locks Mu.
-func (a *App) settingsMsgLocked(msg string) { a.Notice = msg }
+func (a *App) persistSettings() {
+	a.Mu.Lock()
+	err := a.settings.Save(a.paths.SettingsFile())
+	if err != nil {
+		a.Notice = fmt.Sprintf("설정을 저장하지 못했습니다: %v", err)
+	}
+	a.Mu.Unlock()
+	if err != nil {
+		a.Invalidate()
+	}
+}
 
 func (a *App) applyDesktop() {
 	if a.settings.Desktop.StartWithWindows != mygo.App.OpenAtLogin() {
@@ -239,33 +224,37 @@ func (a *App) applyDesktop() {
 
 // applyHotkey (re)registers the configured global shortcut.
 func (a *App) applyHotkey() {
+	if err := a.registerHotkey(a.settings.Hotkey); err != nil {
+		a.Mu.Lock()
+		a.Notice = err.Error()
+		a.Mu.Unlock()
+		a.Invalidate()
+	}
+}
+
+func (a *App) registerHotkey(settings core.HotkeySettings) error {
 	if a.hotkeyReq != "" {
 		mygo.GlobalShortcut.Unregister(a.hotkeyReq)
 		a.hotkeyReq = ""
 	}
-	if !a.settings.Hotkey.Enabled {
-		return
+	if !settings.Enabled {
+		return nil
 	}
 	combo := core.DefaultHotkeyCombo()
-	if a.settings.Hotkey.Combo != nil && a.settings.Hotkey.Combo.IsValid() {
-		combo = *a.settings.Hotkey.Combo
-	} else if a.settings.Hotkey.Combo != nil {
-		a.Mu.Lock()
-		a.Notice = "단축키 조합이 유효하지 않습니다. 설정 파일을 확인하세요."
-		a.Mu.Unlock()
-		return
+	if settings.Combo != nil {
+		if !settings.Combo.IsValid() {
+			return fmt.Errorf("단축키 조합이 유효하지 않습니다. 설정 파일을 확인하세요.")
+		}
+		combo = *settings.Combo
 	}
 	accel := comboToAccelerator(combo)
 	if err := mygo.GlobalShortcut.Register(accel, func() {
 		go a.captureSelection()
 	}); err != nil {
-		a.Mu.Lock()
-		a.Notice = fmt.Sprintf("단축키를 등록하지 못했습니다(%s): %v", accel, err)
-		a.Mu.Unlock()
-		a.Invalidate()
-		return
+		return fmt.Errorf("단축키를 등록하지 못했습니다(%s): %v", accel, err)
 	}
 	a.hotkeyReq = accel
+	return nil
 }
 
 // comboToAccelerator renders a combo as a mygo accelerator string.
@@ -295,15 +284,6 @@ func comboToAccelerator(combo core.HotkeyCombo) string {
 		b.WriteString(strings.ToUpper(key))
 	}
 	return b.String()
-}
-
-// hotkeyCombo returns the configured chord, or the default when none is
-// stored yet.
-func (a *App) hotkeyCombo() core.HotkeyCombo {
-	if combo := a.settings.Hotkey.Combo; combo != nil && combo.IsValid() {
-		return *combo
-	}
-	return core.DefaultHotkeyCombo()
 }
 
 // SwapLanguages exchanges the source and target languages. With the source

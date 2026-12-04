@@ -1,0 +1,63 @@
+package core
+
+import "testing"
+
+func TestSettingsDraftScopesChanges(t *testing.T) {
+	saved := DefaultSettings()
+	var draft SettingsDraft
+	for _, section := range []SettingsSection{SettingsGeneral, SettingsTranslation, SettingsEngine} {
+		draft.Revert(section, saved)
+		if got := draft.DirtyCount(section, saved); got != 0 {
+			t.Fatalf("section %d: got %d changes after initialization", section, got)
+		}
+	}
+	draft.Appearance = AppearanceDark
+	draft.History.Enabled = true
+	draft.History.RetentionDays = 30
+	draft.HotkeyCombo.Key = "x"
+	draft.Prompt.Explain = true
+	draft.Prompt.UseGlossary = true
+	draft.ServerForm.Port = " 9999 "
+	if saved.Hotkey.Combo.Key == "x" {
+		t.Fatal("draft changed the current hotkey before save")
+	}
+	for section, want := range map[SettingsSection]int{SettingsGeneral: 4, SettingsTranslation: 2, SettingsEngine: 1} {
+		if got := draft.DirtyCount(section, saved); got != want {
+			t.Errorf("section %d: found %d changes, want %d", section, got, want)
+		}
+	}
+
+	general, err := draft.Apply(SettingsGeneral, saved)
+	if err != nil || general.Appearance != AppearanceDark || !general.History.Enabled ||
+		general.History.RetentionDays != 30 || general.Hotkey.Combo.Key != "x" ||
+		general.Prompt != saved.Prompt || general.Server != saved.Server {
+		t.Fatalf("general apply: %+v (%v)", general, err)
+	}
+	draft.Revert(SettingsGeneral, general)
+	draft.Revert(SettingsTranslation, general)
+	if draft.DirtyCount(SettingsGeneral, general) != 0 || draft.DirtyCount(SettingsTranslation, general) != 0 ||
+		draft.DirtyCount(SettingsEngine, general) != 1 {
+		t.Fatal("reverting changed the wrong section")
+	}
+
+	draft.Prompt.Explain = true
+	translation, err := draft.Apply(SettingsTranslation, general)
+	if err != nil || !translation.Prompt.Explain || translation.Prompt.UseGlossary ||
+		translation.Appearance != general.Appearance || translation.Server != general.Server {
+		t.Fatalf("translation apply: %+v (%v)", translation, err)
+	}
+	model := "example.gguf"
+	translation.Server.ModelPath = &model
+	engine, err := draft.Apply(SettingsEngine, translation)
+	if err != nil || engine.Server.Port != 9999 || engine.Server.ModelPath != &model || engine.Prompt != translation.Prompt {
+		t.Fatalf("engine apply: %+v (%v)", engine, err)
+	}
+	draft.Revert(SettingsEngine, engine)
+	if draft.DirtyCount(SettingsEngine, engine) != 0 || draft.ServerForm.Port != "9999" {
+		t.Fatal("normalization left the server form dirty")
+	}
+	draft.ServerForm.Port = "9"
+	if next, err := draft.Apply(SettingsEngine, engine); err == nil || next.Server != engine.Server {
+		t.Fatal("invalid port was not rejected")
+	}
+}

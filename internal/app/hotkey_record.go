@@ -45,30 +45,8 @@ func (a *App) recordHotkeyInput(event ui.InputEvent) bool {
 		return true
 	}
 
-	accel := comboToAccelerator(combo)
-	if err := mygo.GlobalShortcut.Register(accel, func() { go a.captureSelection() }); err != nil {
-		a.cancelHotkeyRecording()
-		a.Mu.Lock()
-		a.Notice = fmt.Sprintf("단축키를 등록하지 못했습니다(%s): %v", accel, err)
-		a.Mu.Unlock()
-		a.Invalidate()
-		return true
-	}
-	a.hotkeyReq = accel
-	a.HotkeyRecording = false
-	a.Mu.Lock()
-	a.settings.Hotkey.Combo = &combo
-	settings := a.settings
-	a.Mu.Unlock()
-	go func() {
-		if err := settings.Save(a.paths.SettingsFile()); err != nil {
-			a.Mu.Lock()
-			a.Notice = fmt.Sprintf("설정을 저장하지 못했습니다: %v", err)
-			a.Mu.Unlock()
-			a.Invalidate()
-		}
-	}()
-	a.Invalidate()
+	a.SettingsDraft.HotkeyCombo = &combo
+	a.cancelHotkeyRecording()
 	return true
 }
 
