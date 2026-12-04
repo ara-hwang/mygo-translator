@@ -16,6 +16,12 @@ func (a *App) StartTranslate() {
 		a.Mu.Unlock()
 		return
 	}
+	if a.guidedSetup {
+		a.Tab = tabModels
+		a.Mu.Unlock()
+		a.Invalidate()
+		return
+	}
 	// Notes for the previous translation must not hold up a new one.
 	if a.Explaining {
 		a.CancelTranslate()

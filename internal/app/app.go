@@ -53,8 +53,11 @@ type App struct {
 	historyFailed       bool
 	HistoryRetentionSel string
 	core.SettingsDraft
-	settingsSection core.SettingsSection
-	ModelSel        string
+	settingsSection    core.SettingsSection
+	ModelSel           string
+	setupModelID       string
+	setupDetails       bool
+	setupChoosingModel bool
 
 	Mu                sync.Mutex
 	Tab               int
@@ -69,6 +72,7 @@ type App struct {
 	Streaming         bool
 	EngineState       core.EngineState
 	EngineLinesRaw    []string
+	guidedSetup       bool
 	ModelFiles        []string
 	DownloadID        string
 	Download          core.DownloadProgress
@@ -367,10 +371,13 @@ func Run() {
 		}
 	})
 
-	supervisor := core.SpawnSupervisor(a.paths.EngineLog())
-	a.supervisor = supervisor
-	go a.pumpEvents()
 	a.refreshLocalModels()
+	a.guidedSetup = a.resolveSetup().Step() != core.SetupStart
+	if a.guidedSetup {
+		a.Tab = tabModels
+	}
+	a.supervisor = core.SpawnSupervisor(a.paths.EngineLog())
+	go a.pumpEvents()
 
 	mygo.App.WhenReady(func() {
 		hidden := startedAtLogin(a)
@@ -412,7 +419,7 @@ func Run() {
 			mygo.App.OnWindowAllClosed(func() {})
 		}
 		a.applyHotkey()
-		if a.settings.Server.AutoStart {
+		if a.settings.Server.AutoStart && !a.needsSetup() {
 			a.StartEngine()
 		}
 	})

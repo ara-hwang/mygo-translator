@@ -17,6 +17,10 @@ import (
 
 // StartDownload begins downloading a catalog model with resume support.
 func (a *App) StartDownload(option core.ModelOption) {
+	a.startDownload(option, false)
+}
+
+func (a *App) startDownload(option core.ModelOption, selectModel bool) {
 	a.Mu.Lock()
 	if a.DownloadID != "" {
 		a.Mu.Unlock()
@@ -24,22 +28,21 @@ func (a *App) StartDownload(option core.ModelOption) {
 	}
 	a.DownloadID = option.ID
 	a.Download = core.DownloadProgress{Total: option.SizeBytes}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.downloadC = cancel
 	base := a.settings.DownloadBase
 	dest := filepath.Join(a.paths.ModelsDir(), option.FileName())
 	a.Mu.Unlock()
 	a.Invalidate()
 
-	go a.runDownload(option, option.DownloadURL(base), dest, core.PartPath(dest))
+	go func() {
+		defer cancel()
+		a.runDownload(ctx, option, option.DownloadURL(base), dest, core.PartPath(dest), selectModel)
+	}()
 }
 
 // runDownload streams the file, resuming from the .part file when present.
-func (a *App) runDownload(option core.ModelOption, url, dest, part string) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	a.cancelMu.Lock()
-	a.downloadC = cancel
-	a.cancelMu.Unlock()
-
+func (a *App) runDownload(ctx context.Context, option core.ModelOption, url, dest, part string, selectModel bool) {
 	progress := int64(0)
 	if info, err := os.Stat(part); err == nil {
 		progress = info.Size()
@@ -62,6 +65,10 @@ func (a *App) runDownload(option core.ModelOption, url, dest, part string) {
 		return
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		a.finishDownload(fmt.Sprintf("다운로드할 수 없습니다 (HTTP %d). 다시 시도하세요.", resp.StatusCode))
+		return
+	}
 	if progress > 0 && resp.StatusCode != http.StatusPartialContent {
 		progress = 0 // restart when the host cannot resume
 	}
@@ -125,6 +132,9 @@ func (a *App) runDownload(option core.ModelOption, url, dest, part string) {
 		a.finishDownload(fmt.Sprintf("완성 파일을 옮기지 못했습니다: %v", err))
 		return
 	}
+	if selectModel {
+		mygo.RunOnMain(func() { a.useSetupModel(dest) })
+	}
 	a.refreshLocalModels()
 	a.finishDownload("")
 	mygo.NewNotification(mygo.NotificationOptions{
@@ -137,6 +147,7 @@ func (a *App) finishDownload(msg string) {
 	a.Mu.Lock()
 	a.DownloadID = ""
 	a.Download = core.DownloadProgress{}
+	a.downloadC = nil
 	if msg != "" {
 		a.Notice = msg
 		a.Tab = tabModels
@@ -147,9 +158,9 @@ func (a *App) finishDownload(msg string) {
 
 // CancelDownload cancels the running download; the .part file is removed.
 func (a *App) CancelDownload() {
-	a.cancelMu.Lock()
+	a.Mu.Lock()
 	cancel := a.downloadC
-	a.cancelMu.Unlock()
+	a.Mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
