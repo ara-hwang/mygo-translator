@@ -364,18 +364,11 @@ func (a *App) captureSelection() {
 }
 
 func (a *App) translateCapturedText(text string) {
-	a.Mu.Lock()
-	a.SourceText = text
-	a.OutputText = ""
-	a.ExplainNotes = nil
-	a.Tab = tabTranslate
-	a.Mu.Unlock()
+	a.startTranslate(&text)
 	if win := a.window(); win != nil {
 		win.Show()
 		win.Focus()
 	}
-	a.Invalidate()
-	a.StartTranslate()
 }
 
 func (a *App) window() *mygo.Window {

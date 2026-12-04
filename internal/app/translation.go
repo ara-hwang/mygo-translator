@@ -11,10 +11,27 @@ import (
 
 // StartTranslate streams a translation into OutputText.
 func (a *App) StartTranslate() {
+	a.startTranslate(nil)
+}
+
+func (a *App) startTranslate(captured *string) {
 	a.Mu.Lock()
-	if a.Streaming && !a.Explaining {
+	if captured == nil && a.Streaming && !a.Explaining {
 		a.Mu.Unlock()
 		return
+	}
+	if captured != nil {
+		a.SourceText = *captured
+		a.OutputText, a.OutputStats, a.ExplainFor = "", "", ""
+		a.ExplainNotes = nil
+		a.Tab = tabTranslate
+	}
+	if captured != nil || !a.guidedSetup {
+		if a.Streaming {
+			a.CancelTranslate()
+			a.Streaming, a.Explaining = false, false
+		}
+		a.translateSeq++
 	}
 	if a.guidedSetup {
 		a.Tab = tabModels
@@ -22,12 +39,6 @@ func (a *App) StartTranslate() {
 		a.Invalidate()
 		return
 	}
-	// Notes for the previous translation must not hold up a new one.
-	if a.Explaining {
-		a.CancelTranslate()
-		a.Streaming, a.Explaining = false, false
-	}
-	a.translateSeq++
 	seq := a.translateSeq
 	source := a.SourceText
 	targetCode := a.settings.TargetLang
@@ -59,48 +70,56 @@ func (a *App) StartTranslate() {
 		}
 	}
 	settings := a.settings
-	a.Mu.Unlock()
-	if persist {
-		go a.persistSettings()
-	}
 
 	// An empty input is expected; the source editor's placeholder carries
 	// the hint, not the notice bar.
 	if strings.TrimSpace(source) == "" {
+		a.Mu.Unlock()
+		if captured != nil {
+			a.Invalidate()
+		}
 		return
 	}
 
 	if ok, message := core.ValidateSource(source); !ok {
-		a.Mu.Lock()
 		a.Notice = message
 		a.Mu.Unlock()
+		if persist {
+			go a.persistSettings()
+		}
 		a.Invalidate()
 		return
 	}
-	prompt := core.BuildPromptFromSettings(promptSettings, source, targetCode)
-	endpoint := core.LocalhostEndpoint(a.settings.Server.Port)
-	const model = "hy-mt2"
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancelMu.Lock()
 	a.translateC = cancel
 	a.cancelMu.Unlock()
 
-	a.Mu.Lock()
 	a.Streaming = true
 	a.OutputText = ""
 	a.OutputStats = ""
 	a.ExplainNotes = nil
 	a.Notice = translateNotice
 	a.Mu.Unlock()
+	if persist {
+		go a.persistSettings()
+	}
 	a.Invalidate()
 
+	prompt := core.BuildPromptFromSettings(promptSettings, source, targetCode)
+	endpoint := core.LocalhostEndpoint(settings.Server.Port)
+	const model = "hy-mt2"
 	go func() {
 		defer cancel()
 		var raw strings.Builder
 		onDelta := func(delta string) {
 			raw.WriteString(delta)
 			a.Mu.Lock()
+			if a.translateSeq != seq {
+				a.Mu.Unlock()
+				return
+			}
 			a.OutputText = core.NormalizeOutput(raw.String())
 			a.Mu.Unlock()
 			a.Invalidate()
@@ -108,6 +127,10 @@ func (a *App) StartTranslate() {
 		result, err := core.TranslateStream(ctx, endpoint, model, core.GenParamsFrom(generation), prompt, onDelta)
 		explain := false
 		a.Mu.Lock()
+		if a.translateSeq != seq {
+			a.Mu.Unlock()
+			return
+		}
 		a.OutputStats = ""
 		if err != nil {
 			if chat, ok := err.(*core.ChatError); ok {
