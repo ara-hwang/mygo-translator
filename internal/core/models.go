@@ -51,6 +51,39 @@ func (k ModelKind) LanguageSummary() string {
 	}
 }
 
+// ModelSpec describes hardware requirements and capabilities for a catalog model.
+type ModelSpec struct {
+	// Parameters is the parameter count label, e.g. "1.8B", "2B", "7B", "9B".
+	Parameters string
+	// Memory is the minimum and recommended system RAM.
+	Memory string
+	// VRAM is the GPU memory recommendation.
+	VRAM string
+	// Device summarizes CPU/GPU execution suitability.
+	Device string
+	// Summary is a compact one-line requirement badge shown when collapsed.
+	Summary string
+}
+
+// ModelSpecItem is one label/value pair rendered in the expanded spec panel.
+type ModelSpecItem struct {
+	Label string
+	Value string
+}
+
+// ModelSpecColumns chooses how many columns to use for the model requirement
+// grid based on the available window width in logical pixels.
+func ModelSpecColumns(windowWidth int) int {
+	switch {
+	case windowWidth >= 1060:
+		return 3
+	case windowWidth >= 820:
+		return 2
+	default:
+		return 1
+	}
+}
+
 // ModelOption is one downloadable model file.
 type ModelOption struct {
 	// ID is the stable identifier used by the UI.
@@ -67,6 +100,8 @@ type ModelOption struct {
 	Note string
 	// Recommended marks the default for a typical Windows 11 PC.
 	Recommended bool
+	// Spec holds detailed hardware requirement metadata.
+	Spec ModelSpec
 }
 
 // Kind returns the model family kind for this catalogue entry.
@@ -84,6 +119,34 @@ func (m ModelOption) Quantization() string {
 		}
 	}
 	return ""
+}
+
+// QuantizationDetail returns the quantization name with a short Korean explanation.
+func (m ModelOption) QuantizationDetail() string {
+	q := m.Quantization()
+	switch strings.ToUpper(q) {
+	case "Q4_K_M":
+		return q + " · 4-bit 균형형 (속도·용량 우선)"
+	case "Q6_K":
+		return q + " · 6-bit 고품질"
+	case "Q8_0":
+		return q + " · 8-bit 원본 근접 품질"
+	default:
+		return q
+	}
+}
+
+// SpecItems returns structured label/value pairs describing this model's
+// hardware requirements and capabilities.
+func (m ModelOption) SpecItems() []ModelSpecItem {
+	return []ModelSpecItem{
+		{Label: "필요 RAM", Value: m.Spec.Memory},
+		{Label: "GPU VRAM", Value: m.Spec.VRAM},
+		{Label: "실행 환경", Value: m.Spec.Device},
+		{Label: "양자화", Value: m.QuantizationDetail()},
+		{Label: "파일 크기", Value: m.SizeLabel()},
+		{Label: "규모 · 지원", Value: fmt.Sprintf("%s · %s", m.Spec.Parameters, m.Kind().LanguageSummary())},
+	}
 }
 
 // DownloadURL builds the download URL on a Hugging Face compatible host.
@@ -104,20 +167,76 @@ const DefaultModelID = "hy-mt3-1.8b-q4-k-m"
 // tencent/Hy-MT2-*-GGUF). The 30B mixture-of-experts models stay out of
 // the one-click list: their 4-bit files need roughly 18 GB of RAM/VRAM.
 var Catalog = []ModelOption{
-	{"hy-mt3-1.8b-q4-k-m", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q4_K_M.gguf", 1_348_432_160, "최신 3세대. CPU에서도 빠릅니다. 대부분의 PC에 권장합니다.", true},
-	{"hy-mt3-1.8b-q8-0", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q8_0.gguf", 1_908_528_448, "최신 3세대, 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
-	{"hy-mt3-7b-q4-k-m", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q4_K_M.gguf", 5_145_531_232, "최신 3세대 품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
-	{"hy-mt3-7b-q8-0", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q8_0.gguf", 8_725_748_608, "최신 3세대 7B 최고 품질. RAM 12GB 이상 권장.", false},
-	{"index-translate-2b-q4-k-m", "Index-Translate-2B", "IndexTeam/Index-Translate-2B-GGUF", "Index-Translate-2B.Q4_K_M.gguf", 1_312_164_352, "Index-Translate 2B. 용어집·서식 유지에 강한 경량 모델. CPU에서도 빠릅니다.", false},
-	{"index-translate-2b-q8-0", "Index-Translate-2B", "IndexTeam/Index-Translate-2B-GGUF", "Index-Translate-2B.Q8_0.gguf", 2_076_674_560, "Index-Translate 2B 고품질. RAM 4GB 이상 권장.", false},
-	{"index-translate-9b-q4-k-m", "Index-Translate-9B", "IndexTeam/Index-Translate-9B-GGUF", "Index-Translate-9B.Q4_K_M.gguf", 5_780_090_304, "Index-Translate 9B 품질 우선. 용어집·서식·긴 문서 강점. RAM 10GB 이상 또는 GPU 권장.", false},
-	{"index-translate-9b-q8-0", "Index-Translate-9B", "IndexTeam/Index-Translate-9B-GGUF", "Index-Translate-9B.Q8_0.gguf", 9_786_060_224, "Index-Translate 9B 최고 품질. RAM 16GB 이상 권장.", false},
-	{"hy-mt2-1.8b-q4-k-m", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q4_K_M.gguf", 1_133_080_448, "이전 세대(38개 언어). 가장 가볍고 CPU에서도 빠릅니다.", false},
-	{"hy-mt2-1.8b-q6-k", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q6_K.gguf", 1_474_785_120, "이전 세대(38개 언어). 조금 더 높은 품질, 메모리 여유가 있을 때.", false},
-	{"hy-mt2-1.8b-q8-0", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q8_0.gguf", 1_908_528_192, "이전 세대(38개 언어). 거의 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
-	{"hy-mt2-7b-q4-k-m", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "Hy-MT2-7B-Q4_K_M.gguf", 4_624_648_896, "이전 세대(38개 언어). 품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
-	{"hy-mt2-7b-q6-k", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q6_K.gguf", 6_164_482_720, "이전 세대(38개 언어). 7B 고품질. RAM 10GB 이상 권장.", false},
-	{"hy-mt2-7b-q8-0", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "HY-MT2-7B-Q8_0.gguf", 7_981_928_896, "이전 세대(38개 언어). 7B 최고 품질. RAM 12GB 이상 권장.", false},
+	{
+		ID: "hy-mt3-1.8b-q4-k-m", Family: "Hy-MT3-1.8B", Repo: "tencent/Hy-MT3-1.8B-GGUF", File: "Hy-MT3-1.8B-Q4_K_M.gguf", SizeBytes: 1_348_432_160,
+		Note: "최신 3세대. CPU에서도 빠릅니다. 대부분의 PC에 권장합니다.", Recommended: true,
+		Spec: ModelSpec{Parameters: "1.8B", Memory: "최소 3 GB · 권장 4 GB+", VRAM: "선택 (사용 시 2 GB+)", Device: "CPU 단독 가능 (빠름)", Summary: "RAM 4GB+ · CPU 가능"},
+	},
+	{
+		ID: "hy-mt3-1.8b-q8-0", Family: "Hy-MT3-1.8B", Repo: "tencent/Hy-MT3-1.8B-GGUF", File: "Hy-MT3-1.8B-Q8_0.gguf", SizeBytes: 1_908_528_448,
+		Note: "최신 3세대, 원본에 가까운 품질. RAM 4GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "1.8B", Memory: "최소 4 GB · 권장 6 GB+", VRAM: "선택 (사용 시 3 GB+)", Device: "CPU 단독 가능 (보통)", Summary: "RAM 6GB+ · CPU 가능"},
+	},
+	{
+		ID: "hy-mt3-7b-q4-k-m", Family: "Hy-MT3-7B", Repo: "tencent/Hy-MT3-7B-GGUF", File: "Hy-MT3-7B-Q4_K_M.gguf", SizeBytes: 5_145_531_232,
+		Note: "최신 3세대 품질 우선. RAM 8GB 이상 또는 GPU 권장.",
+		Spec: ModelSpec{Parameters: "7B", Memory: "최소 8 GB · 권장 12 GB+", VRAM: "권장 6 GB+", Device: "CPU 가능 · GPU 가속 권장", Summary: "RAM 8GB+ · VRAM 6GB+ 권장"},
+	},
+	{
+		ID: "hy-mt3-7b-q8-0", Family: "Hy-MT3-7B", Repo: "tencent/Hy-MT3-7B-GGUF", File: "Hy-MT3-7B-Q8_0.gguf", SizeBytes: 8_725_748_608,
+		Note: "최신 3세대 7B 최고 품질. RAM 12GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "7B", Memory: "최소 12 GB · 권장 16 GB+", VRAM: "권장 10 GB+", Device: "GPU 권장 (CPU 느림)", Summary: "RAM 12GB+ · VRAM 10GB+ 권장"},
+	},
+	{
+		ID: "index-translate-2b-q4-k-m", Family: "Index-Translate-2B", Repo: "IndexTeam/Index-Translate-2B-GGUF", File: "Index-Translate-2B.Q4_K_M.gguf", SizeBytes: 1_312_164_352,
+		Note: "Index-Translate 2B. 용어집·서식 유지에 강한 경량 모델. CPU에서도 빠릅니다.",
+		Spec: ModelSpec{Parameters: "2B", Memory: "최소 3 GB · 권장 4 GB+", VRAM: "선택 (사용 시 2 GB+)", Device: "CPU 단독 가능 (빠름)", Summary: "RAM 4GB+ · CPU 가능"},
+	},
+	{
+		ID: "index-translate-2b-q8-0", Family: "Index-Translate-2B", Repo: "IndexTeam/Index-Translate-2B-GGUF", File: "Index-Translate-2B.Q8_0.gguf", SizeBytes: 2_076_674_560,
+		Note: "Index-Translate 2B 고품질. RAM 4GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "2B", Memory: "최소 4 GB · 권장 6 GB+", VRAM: "선택 (사용 시 3 GB+)", Device: "CPU 단독 가능 (보통)", Summary: "RAM 6GB+ · CPU 가능"},
+	},
+	{
+		ID: "index-translate-9b-q4-k-m", Family: "Index-Translate-9B", Repo: "IndexTeam/Index-Translate-9B-GGUF", File: "Index-Translate-9B.Q4_K_M.gguf", SizeBytes: 5_780_090_304,
+		Note: "Index-Translate 9B 품질 우선. 용어집·서식·긴 문서 강점. RAM 10GB 이상 또는 GPU 권장.",
+		Spec: ModelSpec{Parameters: "9B", Memory: "최소 10 GB · 권장 16 GB+", VRAM: "권장 8 GB+", Device: "CPU 가능 · GPU 가속 권장", Summary: "RAM 10GB+ · VRAM 8GB+ 권장"},
+	},
+	{
+		ID: "index-translate-9b-q8-0", Family: "Index-Translate-9B", Repo: "IndexTeam/Index-Translate-9B-GGUF", File: "Index-Translate-9B.Q8_0.gguf", SizeBytes: 9_786_060_224,
+		Note: "Index-Translate 9B 최고 품질. RAM 16GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "9B", Memory: "최소 16 GB · 권장 24 GB+", VRAM: "권장 12 GB+", Device: "GPU 권장 (CPU 매우 느림)", Summary: "RAM 16GB+ · VRAM 12GB+ 권장"},
+	},
+	{
+		ID: "hy-mt2-1.8b-q4-k-m", Family: "Hy-MT2-1.8B", Repo: "tencent/Hy-MT2-1.8B-GGUF", File: "Hy-MT2-1.8B-Q4_K_M.gguf", SizeBytes: 1_133_080_448,
+		Note: "이전 세대(38개 언어). 가장 가볍고 CPU에서도 빠릅니다.",
+		Spec: ModelSpec{Parameters: "1.8B", Memory: "최소 3 GB · 권장 4 GB+", VRAM: "선택 (사용 시 2 GB+)", Device: "CPU 단독 가능 (매우 빠름)", Summary: "RAM 4GB+ · CPU 가능"},
+	},
+	{
+		ID: "hy-mt2-1.8b-q6-k", Family: "Hy-MT2-1.8B", Repo: "tencent/Hy-MT2-1.8B-GGUF", File: "Hy-MT2-1.8B-Q6_K.gguf", SizeBytes: 1_474_785_120,
+		Note: "이전 세대(38개 언어). 조금 더 높은 품질, 메모리 여유가 있을 때.",
+		Spec: ModelSpec{Parameters: "1.8B", Memory: "최소 3 GB · 권장 4 GB+", VRAM: "선택 (사용 시 2 GB+)", Device: "CPU 단독 가능 (빠름)", Summary: "RAM 4GB+ · CPU 가능"},
+	},
+	{
+		ID: "hy-mt2-1.8b-q8-0", Family: "Hy-MT2-1.8B", Repo: "tencent/Hy-MT2-1.8B-GGUF", File: "Hy-MT2-1.8B-Q8_0.gguf", SizeBytes: 1_908_528_192,
+		Note: "이전 세대(38개 언어). 거의 원본에 가까운 품질. RAM 4GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "1.8B", Memory: "최소 4 GB · 권장 6 GB+", VRAM: "선택 (사용 시 3 GB+)", Device: "CPU 단독 가능 (보통)", Summary: "RAM 6GB+ · CPU 가능"},
+	},
+	{
+		ID: "hy-mt2-7b-q4-k-m", Family: "Hy-MT2-7B", Repo: "tencent/Hy-MT2-7B-GGUF", File: "Hy-MT2-7B-Q4_K_M.gguf", SizeBytes: 4_624_648_896,
+		Note: "이전 세대(38개 언어). 품질 우선. RAM 8GB 이상 또는 GPU 권장.",
+		Spec: ModelSpec{Parameters: "7B", Memory: "최소 8 GB · 권장 12 GB+", VRAM: "권장 6 GB+", Device: "CPU 가능 · GPU 가속 권장", Summary: "RAM 8GB+ · VRAM 6GB+ 권장"},
+	},
+	{
+		ID: "hy-mt2-7b-q6-k", Family: "Hy-MT2-7B", Repo: "tencent/Hy-MT2-7B-GGUF", File: "HY-MT2-7B-Q6_K.gguf", SizeBytes: 6_164_482_720,
+		Note: "이전 세대(38개 언어). 7B 고품질. RAM 10GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "7B", Memory: "최소 10 GB · 권장 16 GB+", VRAM: "권장 8 GB+", Device: "CPU 가능 · GPU 가속 권장", Summary: "RAM 10GB+ · VRAM 8GB+ 권장"},
+	},
+	{
+		ID: "hy-mt2-7b-q8-0", Family: "Hy-MT2-7B", Repo: "tencent/Hy-MT2-7B-GGUF", File: "HY-MT2-7B-Q8_0.gguf", SizeBytes: 7_981_928_896,
+		Note: "이전 세대(38개 언어). 7B 최고 품질. RAM 12GB 이상 권장.",
+		Spec: ModelSpec{Parameters: "7B", Memory: "최소 12 GB · 권장 16 GB+", VRAM: "권장 10 GB+", Device: "GPU 권장 (CPU 느림)", Summary: "RAM 12GB+ · VRAM 10GB+ 권장"},
+	},
 }
 
 // ModelByID looks a catalogue entry up by id.
