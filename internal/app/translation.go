@@ -55,7 +55,7 @@ func (a *App) StartTranslate() {
 	settings := a.settings
 	a.Mu.Unlock()
 	if persist {
-		go settings.Save(a.paths.SettingsFile())
+		go a.persistSettings()
 	}
 
 	// An empty input is expected; the source editor's placeholder carries
