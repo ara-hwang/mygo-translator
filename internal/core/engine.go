@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -116,9 +115,7 @@ type EngineEvent struct {
 }
 
 type engineCommand struct {
-	start    *LaunchConfig
-	stop     bool
-	shutdown bool
+	start *LaunchConfig
 }
 
 // Supervisor owns the llama-server child process and publishes events. The
@@ -126,33 +123,48 @@ type engineCommand struct {
 type Supervisor struct {
 	commands chan engineCommand
 	events   chan EngineEvent
-	once     sync.Once
+	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 // SpawnSupervisor creates the supervisor goroutine with a drainable event
 // channel.
 func SpawnSupervisor(logPath string) *Supervisor {
+	ctx, cancel := context.WithCancel(context.Background())
 	s := &Supervisor{
 		commands: make(chan engineCommand, 16),
 		events:   make(chan EngineEvent, 512),
+		cancel:   cancel,
+		done:     make(chan struct{}),
 	}
-	go runSupervisor(s.commands, s.events, logPath)
+	go func() {
+		defer close(s.done)
+		runSupervisor(ctx, s.commands, s.events, logPath)
+	}()
 	return s
 }
 
 // Start asks the supervisor to (re)start the model server.
 func (s *Supervisor) Start(config LaunchConfig) {
-	s.commands <- engineCommand{start: &config}
+	s.send(engineCommand{start: &config})
 }
 
 // Stop asks the supervisor to stop the model server.
 func (s *Supervisor) Stop() {
-	s.commands <- engineCommand{stop: true}
+	s.send(engineCommand{})
 }
 
-// Shutdown stops the server and ends the supervisor goroutine.
+func (s *Supervisor) send(command engineCommand) {
+	select {
+	case s.commands <- command:
+	case <-s.done:
+	}
+}
+
+// Shutdown stops the supervisor and waits for its server process to exit.
 func (s *Supervisor) Shutdown() {
-	s.once.Do(func() { s.commands <- engineCommand{shutdown: true} })
+	s.cancel()
+	<-s.done
 }
 
 // Events exposes the event channel for select-based pumps.
@@ -180,7 +192,7 @@ func (s *Supervisor) RecvTimeout(timeout time.Duration) (EngineEvent, bool) {
 
 type childExit struct{ err error }
 
-func runSupervisor(commands <-chan engineCommand, events chan<- EngineEvent, logPath string) {
+func runSupervisor(ctx context.Context, commands <-chan engineCommand, events chan<- EngineEvent, logPath string) {
 	var cmd *exec.Cmd
 	var exited chan childExit
 	var pending *LaunchConfig
@@ -200,22 +212,26 @@ func runSupervisor(commands <-chan engineCommand, events chan<- EngineEvent, log
 	stopChild := func() {
 		if cmd != nil {
 			_ = cmd.Process.Kill()
+			<-exited
 			cmd = nil
 			exited = nil
 		}
 		pending = nil
 	}
+	defer stopChild()
 
 	ticker := time.NewTicker(150 * time.Millisecond)
 	defer ticker.Stop()
-	probeCtx, probeCancel := context.WithCancel(context.Background())
-	defer probeCancel()
 
 	for {
 		select {
+		case <-ctx.Done():
+			return
 		case command := <-commands:
-			switch {
-			case command.start != nil:
+			if ctx.Err() != nil {
+				return
+			}
+			if command.start != nil {
 				stopChild()
 				tail.reset()
 				config := *command.start
@@ -233,12 +249,9 @@ func runSupervisor(commands <-chan engineCommand, events chan<- EngineEvent, log
 				pending = &config
 				startedAt = time.Now()
 				publishState(EngineState{Kind: EngineStarting})
-			case command.stop:
+			} else {
 				stopChild()
 				publishState(EngineState{Kind: EngineStopped})
-			case command.shutdown:
-				stopChild()
-				return
 			}
 		case exit := <-exited:
 			// The child died on its own. Cancellation by our own Stop has
@@ -266,7 +279,7 @@ func runSupervisor(commands <-chan engineCommand, events chan<- EngineEvent, log
 			continue
 		}
 		endpoint := pending.Endpoint()
-		health, err := ProbeHealth(probeCtx, endpoint, 2*time.Second)
+		health, err := ProbeHealth(ctx, endpoint, 2*time.Second)
 		switch {
 		case err == nil && health.Ready:
 			pending = nil
