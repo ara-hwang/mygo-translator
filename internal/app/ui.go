@@ -359,15 +359,27 @@ func (a *App) modelsView(c *ui.Context) {
 			}
 		})
 
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Text(c, "공식 모델 카탈로그").Bold()
-			ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델 크기와 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				ui.Text(c, "공식 모델 카탈로그").Bold()
+				ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델별 필요 사양과 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
+			})
+			toggleAllLabel := "전체 사양 펼치기"
+			if a.allSpecsExpanded() {
+				toggleAllLabel = "전체 사양 접기"
+			}
+			if ui.Button(c, toggleAllLabel).Clicked() {
+				a.setAllSpecsExpanded(!a.allSpecsExpanded())
+			}
 		})
+		winW, _ := c.Size()
+		specCols := core.ModelSpecColumns(int(winW))
 		for _, option := range core.Catalog {
 			installed := a.installedOption(option)
 			a.Mu.Lock()
 			downloading := a.DownloadID == option.ID
 			a.Mu.Unlock()
+			expanded := a.specExpanded(option.ID)
 			ui.Column(c.Key(option.ID)).Padding(12).Gap(6).Radius(8).Border(1, theme.Border).Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, option.FileName()).FontSize(12).Bold().Grow(1).MinWidth(0)
@@ -391,11 +403,112 @@ func (a *App) modelsView(c *ui.Context) {
 						}
 					}
 				})
-				ui.Text(c, option.Note).FontSize(11).TextColor(theme.TextMuted)
+				specLabel := "사양 보기"
+				if expanded {
+					specLabel = "사양 접기"
+				}
+				if specCols == 1 {
+					ui.Text(c, option.Note).FontSize(11).TextColor(theme.TextMuted)
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, option.Spec.Summary).FontSize(11).TextColor(theme.TextMuted).Grow(1).MinWidth(0)
+						if ui.Button(c.Key("spec-toggle-"+option.ID), specLabel).Clicked() {
+							a.toggleSpec(option.ID)
+						}
+					})
+				} else {
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, option.Note).FontSize(11).TextColor(theme.TextMuted).Grow(1).MinWidth(0)
+						ui.Text(c, option.Spec.Summary).FontSize(11).TextColor(theme.TextMuted)
+						if ui.Button(c.Key("spec-toggle-"+option.ID), specLabel).Clicked() {
+							a.toggleSpec(option.ID)
+						}
+					})
+				}
+				if expanded {
+					modelSpecPanel(c, option, specCols)
+				}
 				if downloading {
 					progress := a.progress()
 					ui.Progress(c, progress.Fraction()).FillWidth()
 					ui.Text(c, progress.Label()).FontSize(11).TextColor(theme.TextMuted)
+				}
+			})
+		}
+	})
+}
+
+func (a *App) specExpanded(id string) bool {
+	return a.ExpandedSpecs != nil && a.ExpandedSpecs[id]
+}
+
+func (a *App) toggleSpec(id string) {
+	if a.ExpandedSpecs == nil {
+		a.ExpandedSpecs = make(map[string]bool)
+	}
+	if a.ExpandedSpecs[id] {
+		delete(a.ExpandedSpecs, id)
+	} else {
+		a.ExpandedSpecs[id] = true
+	}
+}
+
+func (a *App) allSpecsExpanded() bool {
+	if len(a.ExpandedSpecs) < len(core.Catalog) {
+		return false
+	}
+	for _, option := range core.Catalog {
+		if !a.ExpandedSpecs[option.ID] {
+			return false
+		}
+	}
+	return len(core.Catalog) > 0
+}
+
+func (a *App) setAllSpecsExpanded(expanded bool) {
+	if !expanded {
+		a.ExpandedSpecs = nil
+		return
+	}
+	if a.ExpandedSpecs == nil {
+		a.ExpandedSpecs = make(map[string]bool, len(core.Catalog))
+	}
+	for _, option := range core.Catalog {
+		a.ExpandedSpecs[option.ID] = true
+	}
+}
+
+// modelSpecPanel renders detailed model requirements in a responsive grid:
+// vertical rows on narrow windows (1 col) and horizontal columns on wider ones.
+func modelSpecPanel(c *ui.Context, option core.ModelOption, cols int) {
+	theme := c.Theme()
+	items := option.SpecItems()
+	if cols <= 1 {
+		ui.Column(c.Key("spec-" + option.ID)).Padding(10).Gap(4).Radius(6).Background(theme.Surface).Children(func() {
+			for _, item := range items {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, item.Label).FontSize(11).Bold().TextColor(theme.TextMuted).Width(72)
+					ui.Text(c, item.Value).FontSize(11).Grow(1).MinWidth(0)
+				})
+			}
+		})
+		return
+	}
+	ui.Column(c.Key("spec-" + option.ID)).Padding(10).Gap(8).Radius(6).Background(theme.Surface).Children(func() {
+		for i := 0; i < len(items); i += cols {
+			end := i + cols
+			if end > len(items) {
+				end = len(items)
+			}
+			row := items[i:end]
+			ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
+				for _, item := range row {
+					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, item.Label).FontSize(10).Bold().TextColor(theme.TextMuted)
+						ui.Text(c, item.Value).FontSize(11)
+					})
+				}
+				for pad := len(row); pad < cols; pad++ {
+					ui.Box(c).Grow(1)
 				}
 			})
 		}

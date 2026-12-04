@@ -55,6 +55,7 @@ type App struct {
 	core.SettingsDraft
 	settingsSection    core.SettingsSection
 	ModelSel           string
+	ExpandedSpecs      map[string]bool
 	setupModelID       string
 	setupDetails       bool
 	setupChoosingModel bool

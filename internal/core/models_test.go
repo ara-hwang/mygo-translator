@@ -32,6 +32,36 @@ func TestCatalogueEntriesAreConsistent(t *testing.T) {
 		if option.Kind() == ModelKindUnknown {
 			t.Fatalf("kind for %s (%s)", option.ID, option.File)
 		}
+		if option.Spec.Summary == "" || option.Spec.Memory == "" || option.Spec.VRAM == "" || option.Spec.Device == "" || option.Spec.Parameters == "" || option.Spec.Context == "" {
+			t.Fatalf("incomplete spec for %s: %+v", option.ID, option.Spec)
+		}
+		items := option.SpecItems()
+		if len(items) != 6 {
+			t.Fatalf("spec items for %s = %d, want 6", option.ID, len(items))
+		}
+		for _, item := range items {
+			if item.Label == "" || item.Value == "" {
+				t.Fatalf("empty spec item for %s: %+v", option.ID, item)
+			}
+		}
+	}
+}
+
+func TestModelSpecColumnsAdaptsToWindowWidth(t *testing.T) {
+	if got := ModelSpecColumns(700); got != 1 {
+		t.Fatalf("700px columns = %d, want 1", got)
+	}
+	if got := ModelSpecColumns(819); got != 1 {
+		t.Fatalf("819px columns = %d, want 1", got)
+	}
+	if got := ModelSpecColumns(820); got != 2 {
+		t.Fatalf("820px columns = %d, want 2", got)
+	}
+	if got := ModelSpecColumns(920); got != 2 {
+		t.Fatalf("920px columns = %d, want 2", got)
+	}
+	if got := ModelSpecColumns(1060); got != 3 {
+		t.Fatalf("1060px columns = %d, want 3", got)
 	}
 }
 

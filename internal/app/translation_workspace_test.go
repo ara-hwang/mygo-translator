@@ -209,3 +209,73 @@ func TestExpandedExplanationStaysInsideWorkspace(t *testing.T) {
 		}
 	}
 }
+
+func TestModelCatalogSpecsCollapseAndAdaptToWidth(t *testing.T) {
+	a := workspaceApp()
+	a.Tab = tabModels
+	a.ModelSel = autoModelLabel
+
+	tt := ui.NewTester(a.view, 920, 640)
+	if _, ok := tt.Find("필요 RAM"); ok {
+		t.Fatal("model specs should start collapsed")
+	}
+
+	if err := tt.Click("사양 보기"); err != nil {
+		t.Fatalf("click expand spec: %v", err)
+	}
+	if !a.specExpanded(core.Catalog[0].ID) {
+		t.Fatal("first catalog model spec did not expand")
+	}
+	ramWide, ramOK := tt.Find("필요 RAM")
+	vramWide, vramOK := tt.Find("GPU VRAM")
+	if !ramOK || !vramOK {
+		t.Fatal("expanded spec labels missing")
+	}
+	if vramWide.X <= ramWide.X {
+		t.Fatalf("expected horizontal layout at 920px: ram=%+v vram=%+v", ramWide, vramWide)
+	}
+
+	if err := tt.Click("사양 접기"); err != nil {
+		t.Fatalf("click collapse spec: %v", err)
+	}
+	if a.specExpanded(core.Catalog[0].ID) {
+		t.Fatal("first catalog model spec did not collapse")
+	}
+
+	if err := tt.Click("전체 사양 펼치기"); err != nil {
+		t.Fatalf("click expand all: %v", err)
+	}
+	if !a.allSpecsExpanded() {
+		t.Fatal("expected all specs expanded")
+	}
+	if err := tt.Click("전체 사양 접기"); err != nil {
+		t.Fatalf("click collapse all: %v", err)
+	}
+	if a.allSpecsExpanded() || len(a.ExpandedSpecs) != 0 {
+		t.Fatal("expected all specs collapsed")
+	}
+
+	// Narrow window (700px) stacks spec items vertically (1 column).
+	a.toggleSpec(core.Catalog[0].ID)
+	narrow := ui.NewTester(a.view, 700, 640)
+	ramNarrow, ramNarrowOK := narrow.Find("필요 RAM")
+	vramNarrow, vramNarrowOK := narrow.Find("GPU VRAM")
+	if !ramNarrowOK || !vramNarrowOK {
+		t.Fatal("narrow spec labels missing")
+	}
+	if vramNarrow.Y <= ramNarrow.Y {
+		t.Fatalf("expected vertical layout at 700px: ram=%+v vram=%+v", ramNarrow, vramNarrow)
+	}
+
+	// Wide window (1120px) lays out 3 items horizontally on the first row.
+	wide := ui.NewTester(a.view, 1120, 640)
+	ramW, ok1 := wide.Find("필요 RAM")
+	vramW, ok2 := wide.Find("GPU VRAM")
+	devW, ok3 := wide.Find("실행 환경")
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatal("wide spec labels missing")
+	}
+	if !(ramW.X < vramW.X && vramW.X < devW.X) {
+		t.Fatalf("expected 3-column horizontal layout at 1120px: ram=%+v vram=%+v dev=%+v", ramW, vramW, devW)
+	}
+}
