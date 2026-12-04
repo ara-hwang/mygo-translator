@@ -1,0 +1,88 @@
+package core
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const giB = 1024 * 1024 * 1024
+
+// SystemSpecs describes the local PC's hardware capacity used to compare
+// against catalog model requirements. Zero byte counts mean unavailable.
+type SystemSpecs struct {
+	TotalRAMBytes uint64
+	VRAMBytes     uint64
+	VRAMDetected  bool
+	GPUName       string
+	FreeDiskBytes uint64
+}
+
+// DetectSystemSpecs queries the current machine's RAM, dedicated GPU VRAM,
+// and free disk space on the volume containing modelsDir.
+func DetectSystemSpecs(modelsDir string) SystemSpecs {
+	return detectSystemSpecs(modelsDir)
+}
+
+// Summary returns a concise Korean summary of detected local hardware,
+// or an empty string if nothing was detected.
+func (s SystemSpecs) Summary() string {
+	var parts []string
+	if s.TotalRAMBytes > 0 {
+		parts = append(parts, "RAM "+formatGiB(s.TotalRAMBytes))
+	}
+	if s.VRAMDetected {
+		if s.VRAMBytes > 0 {
+			parts = append(parts, "VRAM "+formatGiB(s.VRAMBytes))
+		} else {
+			parts = append(parts, "전용 GPU 없음")
+		}
+	}
+	if s.FreeDiskBytes > 0 {
+		parts = append(parts, "디스크 여유 "+HumanSize(int64(s.FreeDiskBytes)))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "내 PC: " + strings.Join(parts, " · ")
+}
+
+func formatGiB(bytes uint64) string {
+	gb := float64(bytes) / float64(giB)
+	if gb >= 10 {
+		return fmt.Sprintf("%.0f GB", gb)
+	}
+	return fmt.Sprintf("%.1f GB", gb)
+}
+
+// meetsGiB reports whether available bytes satisfy a GiB requirement,
+// allowing a 5% margin for hardware-reserved memory on Windows PCs.
+func meetsGiB(availBytes uint64, requiredGiB int) bool {
+	if requiredGiB <= 0 {
+		return true
+	}
+	threshold := uint64(requiredGiB) * giB * 95 / 100
+	return availBytes >= threshold
+}
+
+func existingParentDir(dir string) string {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		if wd, err := os.Getwd(); err == nil {
+			return wd
+		}
+		return ""
+	}
+	cur := filepath.Clean(dir)
+	for {
+		if info, err := os.Stat(cur); err == nil && info.IsDir() {
+			return cur
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return cur
+		}
+		cur = parent
+	}
+}

@@ -56,6 +56,7 @@ type App struct {
 	settingsSection    core.SettingsSection
 	ModelSel           string
 	ExpandedSpecs      map[string]bool
+	SystemSpecs        core.SystemSpecs
 	setupModelID       string
 	setupDetails       bool
 	setupChoosingModel bool
@@ -102,6 +103,7 @@ func New() *App {
 	a := &App{}
 	a.paths = core.DetectPaths()
 	_ = a.paths.Ensure()
+	a.SystemSpecs = core.DetectSystemSpecs(a.paths.ModelsDir())
 	a.settings, a.Notice = core.LoadOrDefault(a.paths.SettingsFile())
 	var historyErr error
 	a.history, historyErr = core.LoadHistory(a.historyPath())

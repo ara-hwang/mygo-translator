@@ -53,6 +53,12 @@ var (
 	chevronUpIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 10l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 	chevronsDownIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4.5l4 3.5 4-3.5M4 8.5l4 3.5 4-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 	chevronsUpIcon   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 7.5l4-3.5 4 3.5M4 11.5l4-3.5 4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+	specRamIcon      = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="4.5" width="12" height="7" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 7v2M8 7v2M11 7v2M4.5 11.5v2M8 11.5v2M11.5 11.5v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
+	specVramIcon     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3.5" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><circle cx="6.2" cy="7.5" r="2" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 6.2h1.5M10.5 8.8h1.5M4.5 11.5v2M9.5 11.5v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
+	specDeviceIcon   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
+	specQuantIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.4" fill="currentColor"/><circle cx="10.5" cy="8" r="1.4" fill="currentColor"/><circle cx="7" cy="11.5" r="1.4" fill="currentColor"/></svg>`))
+	specDiskIcon     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3" width="11" height="10" rx="1.6" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 9.5h11" stroke="currentColor" stroke-width="1.3"/><circle cx="10.8" cy="11.3" r="0.8" fill="currentColor"/></svg>`))
+	specScaleIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2.5L2.5 5.5 8 8.5l5.5-3L8 2.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M2.5 8.5L8 11.5l5.5-3M2.5 11L8 14l5.5-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 )
 
 // actionInset aligns the bottom-right actions across tabs.
@@ -370,6 +376,9 @@ func (a *App) modelsView(c *ui.Context) {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				ui.Text(c, "공식 모델 카탈로그").Bold()
 				ui.Text(c, "Tencent Hy-MT3 · Index-Translate · Hy-MT2 GGUF · 모델별 필요 사양과 지원 언어를 확인하세요.").FontSize(11).TextColor(theme.TextMuted)
+				if sysSummary := a.SystemSpecs.Summary(); sysSummary != "" {
+					ui.Text(c, sysSummary).FontSize(11).TextColor(theme.TextMuted)
+				}
 			})
 			allExpanded := a.allSpecsExpanded()
 			toggleAllLabel := "전체 사양 펼치기"
@@ -437,7 +446,7 @@ func (a *App) modelsView(c *ui.Context) {
 					})
 				}
 				if expanded {
-					modelSpecPanel(c, option, specCols)
+					modelSpecPanel(c, option, specCols, a.SystemSpecs, installed)
 				}
 				if downloading {
 					progress := a.progress()
@@ -505,17 +514,64 @@ func (a *App) setAllSpecsExpanded(expanded bool) {
 	}
 }
 
+func specItemIcon(kind core.SpecKind) *ui.SVG {
+	switch kind {
+	case core.SpecKindRAM:
+		return specRamIcon
+	case core.SpecKindVRAM:
+		return specVramIcon
+	case core.SpecKindDevice:
+		return specDeviceIcon
+	case core.SpecKindQuantization:
+		return specQuantIcon
+	case core.SpecKindDisk:
+		return specDiskIcon
+	default:
+		return specScaleIcon
+	}
+}
+
+func specFitBadge(c *ui.Context, item core.ModelSpecItem) {
+	if item.Fit == core.FitUnknown || item.FitLabel == "" {
+		return
+	}
+	theme := c.Theme()
+	var col ui.Color
+	switch item.Fit {
+	case core.FitGood:
+		col = theme.Success
+	case core.FitTight:
+		col = theme.Warning
+	case core.FitLow:
+		col = theme.Danger
+	default:
+		return
+	}
+	badge := ui.Row(c).PaddingX(6).PaddingY(1).Radius(999).
+		Background(col.Alpha(0.14)).
+		Border(1, col.Alpha(0.35)).
+		AlignItems(ui.Center)
+	if item.FitDetail != "" {
+		badge.Tooltip(item.FitDetail)
+	}
+	badge.Children(func() {
+		ui.Text(c, item.FitLabel).FontSize(10).Bold().TextColor(col)
+	})
+}
+
 // modelSpecPanel renders detailed model requirements in a responsive grid:
 // vertical rows on narrow windows (1 col) and horizontal columns on wider ones.
-func modelSpecPanel(c *ui.Context, option core.ModelOption, cols int) {
+func modelSpecPanel(c *ui.Context, option core.ModelOption, cols int, sys core.SystemSpecs, installed bool) {
 	theme := c.Theme()
-	items := option.SpecItems()
+	items := option.SpecItemsFor(sys, installed)
 	if cols <= 1 {
-		ui.Column(c.Key("spec-" + option.ID)).Padding(10).Gap(4).Radius(6).Background(theme.Surface).Children(func() {
+		ui.Column(c.Key("spec-" + option.ID)).Padding(10).Gap(6).Radius(6).Background(theme.Surface).Children(func() {
 			for _, item := range items {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, item.Label).FontSize(11).Bold().TextColor(theme.TextMuted).Width(72)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, specItemIcon(item.Kind)).Width(13).Height(13).TextColor(theme.TextMuted)
+					ui.Text(c, item.Label).FontSize(11).Bold().TextColor(theme.TextMuted).Width(68)
 					ui.Text(c, item.Value).FontSize(11).Grow(1).MinWidth(0)
+					specFitBadge(c, item)
 				})
 			}
 		})
@@ -528,10 +584,14 @@ func modelSpecPanel(c *ui.Context, option core.ModelOption, cols int) {
 				end = len(items)
 			}
 			row := items[i:end]
-			ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
 				for _, item := range row {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, item.Label).FontSize(10).Bold().TextColor(theme.TextMuted)
+					ui.Column(c).Grow(1).MinWidth(0).Gap(4).PaddingX(8).PaddingY(6).Radius(6).Background(theme.Background).Border(1, theme.Border.Alpha(0.6)).Children(func() {
+						ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, specItemIcon(item.Kind)).Width(12).Height(12).TextColor(theme.TextMuted)
+							ui.Text(c, item.Label).FontSize(10).Bold().TextColor(theme.TextMuted).Grow(1).MinWidth(0)
+							specFitBadge(c, item)
+						})
 						ui.Text(c, item.Value).FontSize(11)
 					})
 				}
