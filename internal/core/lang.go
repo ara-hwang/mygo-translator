@@ -1,12 +1,6 @@
 package core
 
-// LanguageDir lists the languages Hy-MT2 was trained to translate between.
-//
-// The table mirrors the model card exactly (33 languages plus the dialect and
-// ethnic variants Tencent ships: Traditional Chinese, Cantonese, Tibetan,
-// Kazakh, Mongolian and Uyghur). Prompts must use the *full* language name,
-// never the abbreviation, and the Chinese template needs the Chinese name
-// while the English template needs the English one.
+// Language holds the stable code and localized full names for a language.
 type Language struct {
 	Code   string // stable identifier used in settings and the UI
 	NameEn string // full English name (English prompt template)
@@ -21,7 +15,9 @@ func (l Language) IsChinese() bool {
 	return l.Code == "zh" || l.Code == "zh-Hant" || l.Code == "yue"
 }
 
-// Languages is every language supported by Hy-MT2, in model-card order.
+// Languages lists the 102 languages in Tencent's Hy-MT3 model card.
+// The original Hy-MT2 entries keep their order, codes and names.
+// https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF#supported-languages
 var Languages = []Language{
 	{"ko", "Korean", "韩语", "한국어"},
 	{"en", "English", "英语", "영어"},
@@ -61,6 +57,70 @@ var Languages = []Language{
 	{"kk", "Kazakh", "哈萨克语", "카자흐어"},
 	{"mn", "Mongolian", "蒙古语", "몽골어"},
 	{"ug", "Uyghur", "维吾尔语", "위구르어"},
+	{"el", "Greek", "希腊语", "그리스어"},
+	{"ro", "Romanian", "罗马尼亚语", "루마니아어"},
+	{"hu", "Hungarian", "匈牙利语", "헝가리어"},
+	{"bg", "Bulgarian", "保加利亚语", "불가리아어"},
+	{"sr", "Serbian", "塞尔维亚语", "세르비아어"},
+	{"hr", "Croatian", "克罗地亚语", "크로아티아어"},
+	{"sk", "Slovak", "斯洛伐克语", "슬로바키아어"},
+	{"sl", "Slovenian", "斯洛文尼亚语", "슬로베니아어"},
+	{"sq", "Albanian", "阿尔巴尼亚语", "알바니아어"},
+	{"mk", "Macedonian", "马其顿语", "마케도니아어"},
+	{"be", "Belarusian", "白俄罗斯语", "벨라루스어"},
+	{"lt", "Lithuanian", "立陶宛语", "리투아니아어"},
+	{"lv", "Latvian", "拉脱维亚语", "라트비아어"},
+	{"et", "Estonian", "爱沙尼亚语", "에스토니아어"},
+	{"fi", "Finnish", "芬兰语", "핀란드어"},
+	{"sv", "Swedish", "瑞典语", "스웨덴어"},
+	{"da", "Danish", "丹麦语", "덴마크어"},
+	{"nb", "Norwegian", "挪威语", "노르웨이어"},
+	{"nn", "Norwegian Nynorsk", "新挪威语", "노르웨이어(뉘노르스크)"},
+	{"is", "Icelandic", "冰岛语", "아이슬란드어"},
+	{"ga", "Irish", "爱尔兰语", "아일랜드어"},
+	{"gd", "Scottish Gaelic", "苏格兰盖尔语", "스코틀랜드 게일어"},
+	{"cy", "Welsh", "威尔士语", "웨일스어"},
+	{"ca", "Catalan", "加泰罗尼亚语", "카탈루냐어"},
+	{"gl", "Galician", "加利西亚语", "갈리시아어"},
+	{"eu", "Basque", "巴斯克语", "바스크어"},
+	{"af", "Afrikaans", "南非荷兰语", "아프리칸스어"},
+	{"lb", "Luxembourgish", "卢森堡语", "룩셈부르크어"},
+	{"mt", "Maltese", "马耳他语", "몰타어"},
+	{"eo", "Esperanto", "世界语", "에스페란토"},
+	{"yi", "Yiddish", "意第绪语", "이디시어"},
+	{"hy", "Armenian", "亚美尼亚语", "아르메니아어"},
+	{"ka", "Georgian", "格鲁吉亚语", "조지아어"},
+	{"az", "Azerbaijani", "阿塞拜疆语", "아제르바이잔어"},
+	{"uz", "Uzbek", "乌兹别克语", "우즈베크어"},
+	{"ky", "Kyrgyz", "吉尔吉斯语", "키르기스어"},
+	{"tk", "Turkmen", "土库曼语", "투르크멘어"},
+	{"tg", "Tajik", "塔吉克语", "타지크어"},
+	{"tt", "Tatar", "鞑靼语", "타타르어"},
+	{"ba", "Bashkir", "巴什基尔语", "바시키르어"},
+	{"ku", "Kurdish", "库尔德语", "쿠르드어"},
+	{"ckb", "Central Kurdish", "中库尔德语", "중앙 쿠르드어"},
+	{"ps", "Pashto", "普什图语", "파슈토어"},
+	{"ne", "Nepali", "尼泊尔语", "네팔어"},
+	{"si", "Sinhala", "僧伽罗语", "싱할라어"},
+	{"pa", "Punjabi", "旁遮普语", "펀자브어"},
+	{"sd", "Sindhi", "信德语", "신드어"},
+	{"as", "Assamese", "阿萨姆语", "아삼어"},
+	{"or", "Odia", "奥里亚语", "오디아어"},
+	{"kn", "Kannada", "卡纳达语", "칸나다어"},
+	{"ml", "Malayalam", "马拉雅拉姆语", "말라얄람어"},
+	{"sa", "Sanskrit", "梵语", "산스크리트어"},
+	{"lo", "Lao", "老挝语", "라오어"},
+	{"jv", "Javanese", "爪哇语", "자바어"},
+	{"su", "Sundanese", "巽他语", "순다어"},
+	{"ceb", "Cebuano", "宿务语", "세부아노어"},
+	{"war", "Waray", "瓦瑞语", "와라이어"},
+	{"sw", "Swahili", "斯瓦希里语", "스와힐리어"},
+	{"am", "Amharic", "阿姆哈拉语", "암하라어"},
+	{"so", "Somali", "索马里语", "소말리어"},
+	{"mg", "Malagasy", "马达加斯加语", "말라가시어"},
+	{"ht", "Haitian Creole", "海地克里奥尔语", "아이티 크리올어"},
+	{"kk-Cyrl", "Cyrillic Kazakh", "西里尔哈萨克语", "카자흐어(키릴 문자)"},
+	{"mn-Cyrl", "Cyrillic Mongolian", "西里尔蒙古语", "몽골어(키릴 문자)"},
 }
 
 // ByCode looks a language up by its stable code.

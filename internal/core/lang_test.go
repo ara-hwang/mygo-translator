@@ -4,29 +4,36 @@ import "testing"
 
 func TestLanguagesHasNoDuplicates(t *testing.T) {
 	seen := map[string]bool{}
-	names := map[string]bool{}
+	englishNames := map[string]bool{}
+	pickerNames := map[string]bool{}
 	for _, l := range Languages {
 		if seen[l.Code] {
 			t.Fatalf("duplicate code %q", l.Code)
 		}
-		if names[l.NameEn] {
+		if englishNames[l.NameEn] || pickerNames[l.NameKo] {
 			t.Fatalf("duplicate name %q", l.NameEn)
 		}
-		if l.NameKo == "" || l.NameZh == "" {
+		if l.NameEn == "" || l.NameKo == "" || l.NameZh == "" {
 			t.Fatalf("empty names for %q", l.Code)
 		}
-		seen[l.Code], names[l.NameEn] = true, true
+		seen[l.Code], englishNames[l.NameEn], pickerNames[l.NameKo] = true, true, true
 	}
 }
 
 func TestLanguagesCoverModelCard(t *testing.T) {
-	if len(Languages) != 38 {
-		t.Fatalf("want 38 languages, got %d", len(Languages))
+	if len(Languages) != 102 {
+		t.Fatalf("want 102 languages, got %d", len(Languages))
 	}
 	for _, code := range []string{
 		"zh", "en", "fr", "pt", "es", "ja", "tr", "ru", "ar", "ko", "th", "it", "de", "vi",
 		"ms", "id", "tl", "hi", "zh-Hant", "pl", "cs", "nl", "km", "my", "fa", "gu", "ur",
 		"te", "mr", "he", "bn", "ta", "uk", "bo", "kk", "mn", "ug", "yue",
+		"el", "ro", "hu", "bg", "sr", "hr", "sk", "sl", "sq", "mk", "be",
+		"lt", "lv", "et", "fi", "sv", "da", "nb", "nn", "is", "ga", "gd",
+		"cy", "ca", "gl", "eu", "af", "lb", "mt", "eo", "yi", "hy", "ka",
+		"az", "uz", "ky", "tk", "tg", "tt", "ba", "ku", "ckb", "ps", "ne",
+		"si", "pa", "sd", "as", "or", "kn", "ml", "sa", "lo", "jv", "su",
+		"ceb", "war", "sw", "am", "so", "mg", "ht", "kk-Cyrl", "mn-Cyrl",
 	} {
 		if _, ok := ByCode(code); !ok {
 			t.Fatalf("missing %q", code)
