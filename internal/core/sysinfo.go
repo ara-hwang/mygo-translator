@@ -12,11 +12,12 @@ const giB = 1024 * 1024 * 1024
 // SystemSpecs describes the local PC's hardware capacity used to compare
 // against catalog model requirements. Zero byte counts mean unavailable.
 type SystemSpecs struct {
-	TotalRAMBytes uint64
-	VRAMBytes     uint64
-	VRAMDetected  bool
-	GPUName       string
-	FreeDiskBytes uint64
+	TotalRAMBytes    uint64
+	VRAMBytes        uint64
+	VRAMDetected     bool
+	GPUName          string
+	FreeDiskBytes    uint64
+	FreeDiskDetected bool
 }
 
 // DetectSystemSpecs queries the current machine's RAM, dedicated GPU VRAM,
@@ -27,7 +28,8 @@ func DetectSystemSpecs(modelsDir string) SystemSpecs {
 
 // DetectFreeDiskBytes queries available free disk space on the volume
 // containing modelsDir without re-querying RAM or GPU hardware.
-func DetectFreeDiskBytes(modelsDir string) uint64 {
+// ok is false only when the OS query fails; a full disk returns (0, true).
+func DetectFreeDiskBytes(modelsDir string) (uint64, bool) {
 	return detectFreeDiskBytes(modelsDir)
 }
 
@@ -45,7 +47,7 @@ func (s SystemSpecs) Summary() string {
 			parts = append(parts, "전용 GPU 없음")
 		}
 	}
-	if s.FreeDiskBytes > 0 {
+	if s.FreeDiskDetected || s.FreeDiskBytes > 0 {
 		parts = append(parts, "디스크 여유 "+HumanSize(int64(s.FreeDiskBytes)))
 	}
 	if len(parts) == 0 {

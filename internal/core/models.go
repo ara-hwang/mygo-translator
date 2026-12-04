@@ -234,7 +234,7 @@ func (m ModelOption) evalDisk(sys SystemSpecs, installed bool) (FitLevel, string
 	if installed {
 		return FitGood, "설치됨", "이미 다운로드된 모델입니다."
 	}
-	if sys.FreeDiskBytes == 0 || m.SizeBytes <= 0 {
+	if (!sys.FreeDiskDetected && sys.FreeDiskBytes == 0) || m.SizeBytes <= 0 {
 		return FitUnknown, "", ""
 	}
 	detail := "디스크 여유 공간: " + HumanSize(int64(sys.FreeDiskBytes))

@@ -62,9 +62,11 @@ type comObject struct {
 }
 
 func detectSystemSpecs(modelsDir string) SystemSpecs {
+	freeDisk, diskOK := detectFreeDiskBytes(modelsDir)
 	specs := SystemSpecs{
-		TotalRAMBytes: detectWindowsRAM(),
-		FreeDiskBytes: detectFreeDiskBytes(modelsDir),
+		TotalRAMBytes:    detectWindowsRAM(),
+		FreeDiskBytes:    freeDisk,
+		FreeDiskDetected: diskOK,
 	}
 	vram, name, ok := detectWindowsVRAM()
 	specs.VRAMBytes = vram
@@ -83,20 +85,20 @@ func detectWindowsRAM() uint64 {
 	return st.TotalPhys
 }
 
-func detectFreeDiskBytes(dir string) uint64 {
+func detectFreeDiskBytes(dir string) (uint64, bool) {
 	target := existingParentDir(dir)
 	if target == "" {
-		return 0
+		return 0, false
 	}
 	ptr, err := windows.UTF16PtrFromString(target)
 	if err != nil {
-		return 0
+		return 0, false
 	}
 	var freeAvail, totalBytes, totalFree uint64
 	if err := windows.GetDiskFreeSpaceEx(ptr, &freeAvail, &totalBytes, &totalFree); err != nil {
-		return 0
+		return 0, false
 	}
-	return freeAvail
+	return freeAvail, true
 }
 
 func detectWindowsVRAM() (uint64, string, bool) {

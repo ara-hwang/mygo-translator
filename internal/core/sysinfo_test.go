@@ -99,6 +99,14 @@ func TestSpecItemsForEvaluatesRAMVRAMAndDisk(t *testing.T) {
 	if got := large.SpecItemsFor(highPC, false); got[0].Fit != FitGood || got[1].Fit != FitGood || got[4].Fit != FitGood {
 		t.Fatalf("highPC large = RAM:%+v VRAM:%+v Disk:%+v", got[0], got[1], got[4])
 	}
+	// Full disk (0 bytes free, detected) must report 부족 rather than unknown.
+	fullDiskPC := SystemSpecs{TotalRAMBytes: 16 * giB, FreeDiskBytes: 0, FreeDiskDetected: true}
+	if got := small.SpecItemsFor(fullDiskPC, false); got[4].Fit != FitLow || got[4].FitLabel != "부족" {
+		t.Fatalf("fullDiskPC Disk fit = %+v, want FitLow 부족", got[4])
+	}
+	if got := fullDiskPC.Summary(); !strings.Contains(got, "디스크 여유 0 B") {
+		t.Fatalf("fullDiskPC summary = %q", got)
+	}
 }
 
 func TestCatalogSpecNumericThresholdsPopulated(t *testing.T) {

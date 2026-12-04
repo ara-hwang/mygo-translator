@@ -127,11 +127,12 @@ func (a *App) EngineLabel() string {
 func (a *App) refreshLocalModels() {
 	dir := a.paths.ModelsDir()
 	files := core.ScanGGUF(dir)
-	freeDisk := core.DetectFreeDiskBytes(dir)
+	freeDisk, diskOK := core.DetectFreeDiskBytes(dir)
 	a.Mu.Lock()
 	a.ModelFiles = files
-	if freeDisk > 0 {
+	if diskOK {
 		a.SystemSpecs.FreeDiskBytes = freeDisk
+		a.SystemSpecs.FreeDiskDetected = true
 	}
 	changed := a.reconcileLanguagesLocked()
 	a.Mu.Unlock()

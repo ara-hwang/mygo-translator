@@ -11,9 +11,11 @@ import (
 )
 
 func detectSystemSpecs(modelsDir string) SystemSpecs {
+	freeDisk, diskOK := detectFreeDiskBytes(modelsDir)
 	return SystemSpecs{
-		TotalRAMBytes: detectUnixRAM(),
-		FreeDiskBytes: detectFreeDiskBytes(modelsDir),
+		TotalRAMBytes:    detectUnixRAM(),
+		FreeDiskBytes:    freeDisk,
+		FreeDiskDetected: diskOK,
 	}
 }
 
@@ -39,14 +41,14 @@ func detectUnixRAM() uint64 {
 	return 0
 }
 
-func detectFreeDiskBytes(dir string) uint64 {
+func detectFreeDiskBytes(dir string) (uint64, bool) {
 	target := existingParentDir(dir)
 	if target == "" {
-		return 0
+		return 0, false
 	}
 	var st unix.Statfs_t
 	if err := unix.Statfs(target, &st); err != nil {
-		return 0
+		return 0, false
 	}
-	return st.Bavail * uint64(st.Bsize)
+	return st.Bavail * uint64(st.Bsize), true
 }
