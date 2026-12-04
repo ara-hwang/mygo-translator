@@ -12,8 +12,14 @@ import (
 // StartTranslate streams a translation into OutputText.
 func (a *App) StartTranslate() {
 	a.Mu.Lock()
-	if a.Streaming {
+	if a.Streaming || strings.TrimSpace(a.SourceText) == "" {
 		a.Mu.Unlock()
+		return
+	}
+	if a.guidedSetup {
+		a.Tab = tabModels
+		a.Mu.Unlock()
+		a.Invalidate()
 		return
 	}
 	source := a.SourceText
@@ -49,12 +55,6 @@ func (a *App) StartTranslate() {
 	a.Mu.Unlock()
 	if persist {
 		go settings.Save(a.paths.SettingsFile())
-	}
-
-	// An empty input is expected; the source editor's placeholder carries
-	// the hint, not the notice bar.
-	if strings.TrimSpace(source) == "" {
-		return
 	}
 
 	if ok, message := core.ValidateSource(source); !ok {

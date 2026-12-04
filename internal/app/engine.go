@@ -11,59 +11,27 @@ import (
 // StartEngine starts the managed server for the selected model.
 func (a *App) StartEngine() {
 	a.Mu.Lock()
-	config, failure := a.resolveLaunch()
-	if config != nil {
-		a.EngineState = core.EngineState{Kind: core.EngineStarting}
+	if a.EngineState.IsReady() || a.EngineState.IsBusy() {
+		a.Mu.Unlock()
+		return
 	}
-	a.Mu.Unlock()
-	if config == nil {
-		a.Mu.Lock()
-		a.EngineState = core.EngineState{Kind: core.EngineFailed,
-			Detail: failure}
+	setup := a.resolveSetup()
+	if setup.Step() != core.SetupStart {
+		a.guidedSetup = true
+		a.Tab = tabModels
 		a.Mu.Unlock()
 		a.Invalidate()
 		return
 	}
-	a.supervisor.Start(*config)
+	config := setup.LaunchConfig(a.settings.Server)
+	a.EngineState = core.EngineState{Kind: core.EngineStarting}
+	a.Mu.Unlock()
+	a.Invalidate()
+	a.supervisor.Start(config)
 }
 
-// launchConfig resolves the model file and builds the launch config.
-func (a *App) launchConfig() *core.LaunchConfig {
-	config, _ := a.resolveLaunch()
-	return config
-}
-
-// Failure details distinguish a missing model from a missing engine binary.
-const (
-	failNoModel  = "사용할 수 있는 모델 없음 — 모델 탭에서 모델을 내려받으세요"
-	failNoServer = "실행 엔진(llama-server)을 찾을 수 없음 — 설정에서 엔진 경로를 지정하세요"
-)
-
-// resolveLaunch returns the launch config, or a failure detail.
-func (a *App) resolveLaunch() (*core.LaunchConfig, string) {
-	model := deref(a.settings.Server.ModelPath)
-	if model != "" && !fileExists(model) {
-		model = ""
-	}
-	if model == "" {
-		model = core.PickModel(core.ScanGGUF(a.paths.ModelsDir()))
-	}
-	if model == "" {
-		return nil, failNoModel
-	}
-	server := core.DiscoverServer(exeDir(), deref(a.settings.Server.RuntimePath))
-	if server == "" {
-		return nil, failNoServer
-	}
-	return &core.LaunchConfig{
-		ServerPath: server,
-		ModelPath:  model,
-		Port:       a.settings.Server.Port,
-		CtxSize:    a.settings.Server.CtxSize,
-		Threads:    a.settings.Server.Threads,
-		GPULayers:  a.settings.Server.GPULayers,
-		Alias:      "hy-mt2",
-	}, ""
+func (a *App) resolveSetup() core.EngineSetup {
+	return core.ResolveEngineSetup(exeDir(), a.paths, a.settings.Server)
 }
 
 func deref(s *string) string {
@@ -94,6 +62,12 @@ func (a *App) engineEventSink(event core.EngineEvent) {
 	if event.State != nil {
 		a.Mu.Lock()
 		a.EngineState = *event.State
+		if a.EngineState.IsReady() && a.guidedSetup {
+			a.guidedSetup = false
+			if a.Tab == tabModels {
+				a.Tab = tabTranslate
+			}
+		}
 		a.Mu.Unlock()
 	}
 	if event.Log != "" {

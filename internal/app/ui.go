@@ -59,6 +59,7 @@ func (a *App) view(c *ui.Context) {
 	a.noticeLock()
 	a.Mu.Lock()
 	tab := a.Tab
+	guided := a.guidedSetup
 	notice := a.Notice
 	a.Notice = ""
 	a.Mu.Unlock()
@@ -70,13 +71,17 @@ func (a *App) view(c *ui.Context) {
 	}
 
 	ui.Column(c).Fill().Children(func() {
-		a.navBar(c)
+		a.navBar(c, guided)
 		ui.Box(c).Grow(1).MinHeight(0).Children(func() {
 			switch tab {
 			case tabTranslate:
 				a.translateView(c)
 			case tabModels:
-				a.modelsView(c)
+				if guided {
+					a.setupView(c)
+				} else {
+					a.modelsView(c)
+				}
 			case tabSettings:
 				a.settingsView(c)
 			case tabHistory:
@@ -87,14 +92,19 @@ func (a *App) view(c *ui.Context) {
 }
 
 // navBar puts the engine state at the right end of the tab row.
-func (a *App) navBar(c *ui.Context) {
+func (a *App) navBar(c *ui.Context, guided bool) {
 	ui.Row(c).PaddingX(10).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Tabs(c, &a.Tab, "번역", "모델", "설정", "히스토리")
 		ui.Box(c).Grow(1) // Spacer pushing the engine state right.
 		state := a.engineStateView()
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "●").FontSize(11).TextColor(engineStatusColor(state.Kind, c.Theme()))
-			ui.Text(c, a.EngineLabel()).FontSize(11)
+			if guided && !state.IsBusy() && !state.IsReady() {
+				ui.Text(c, "●").FontSize(11).TextColor(c.Theme().Warning)
+				ui.Text(c, "첫 설정 필요").FontSize(11)
+			} else {
+				ui.Text(c, "●").FontSize(11).TextColor(engineStatusColor(state.Kind, c.Theme()))
+				ui.Text(c, a.EngineLabel()).FontSize(11)
+			}
 		})
 		if a.isStreaming() {
 			ui.Spinner(c)
@@ -193,6 +203,10 @@ func (a *App) translateView(c *ui.Context) {
 			if a.isStreaming() {
 				if ui.Button(c, "중지").Clicked() {
 					a.CancelTranslate()
+				}
+			} else if a.needsSetup() {
+				if ui.PrimaryButton(c, "번역 준비하기").Clicked() {
+					a.showSetup()
 				}
 			} else if ui.PrimaryButton(c, "번역").Clicked() {
 				a.StartTranslate()
