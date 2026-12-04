@@ -125,3 +125,25 @@ func TestResolveDirection(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveDirectionKeepsCyrillicTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name, text, source, target string
+	}{
+		{"Kyrgyz to Cyrillic Mongolian", "Күн", "ko", "mn-Cyrl"},
+		{"Tatar to Cyrillic Kazakh", "Сәлам", "ko", "kk-Cyrl"},
+		{"Kazakh variants", "Сәлеметсіз бе", "kk", "kk-Cyrl"},
+		{"Mongolian variants", "Түвшин өөрчлөгдлөө", "mn", "mn-Cyrl"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := tc.source, tc.target
+			for attempt := 1; attempt <= 2; attempt++ {
+				var swapped bool
+				src, tgt, swapped = ResolveDirection(tc.text, src, tgt)
+				if tgt != tc.target || swapped {
+					t.Errorf("attempt %d: got (%s, %s, %v), want target %s without a swap", attempt, src, tgt, swapped, tc.target)
+				}
+			}
+		})
+	}
+}
