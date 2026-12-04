@@ -34,16 +34,17 @@ var (
 )
 
 const (
-	inputKeyboard  = 1
-	keyeventfKeyup = 0x0002
-	vkControl      = 0x11
-	vkShift        = 0x10
-	vkMenu         = 0x12
-	vkLWin         = 0x5B
-	vkRWin         = 0x5C
-	vkC            = 0x43
-	cfUnicodeText  = 13
-	gmemMoveable   = 0x0002
+	inputKeyboard       = 1
+	keyeventfKeyup      = 0x0002
+	vkControl           = 0x11
+	vkShift             = 0x10
+	vkMenu              = 0x12
+	vkLWin              = 0x5B
+	vkRWin              = 0x5C
+	vkC                 = 0x43
+	cfUnicodeText       = 13
+	gmemMoveable        = 0x0002
+	syntheticCopyMarker = 0x4F545243
 
 	openAttempts = 5
 	openRetry    = 10 * time.Millisecond
@@ -112,7 +113,7 @@ func validateCapture(text string) (string, error) {
 func sendKey(vk uint16, down bool) {
 	var in inputUnion
 	in.Type = inputKeyboard
-	in.Kbd = keybdInput{WVK: vk}
+	in.Kbd = keybdInput{WVK: vk, Extra: syntheticCopyMarker}
 	if !down {
 		in.Kbd.Flags = keyeventfKeyup
 	}

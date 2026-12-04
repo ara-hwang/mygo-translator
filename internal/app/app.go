@@ -87,11 +87,12 @@ type App struct {
 	win        *mygo.Window
 	invalidate func()
 
-	supervisor *core.Supervisor
-	hotkeyReq  string
-	cancelMu   sync.Mutex
-	translateC context.CancelFunc
-	downloadC  context.CancelFunc
+	supervisor    *core.Supervisor
+	hotkeyReq     string
+	stopDoubleTap func()
+	cancelMu      sync.Mutex
+	translateC    context.CancelFunc
+	downloadC     context.CancelFunc
 }
 
 // New creates the application state and loads settings.
@@ -232,11 +233,19 @@ func (a *App) applyHotkey() {
 	}
 }
 
-func (a *App) registerHotkey(settings core.HotkeySettings) error {
+func (a *App) unregisterHotkeys() {
+	if a.stopDoubleTap != nil {
+		a.stopDoubleTap()
+		a.stopDoubleTap = nil
+	}
 	if a.hotkeyReq != "" {
 		mygo.GlobalShortcut.Unregister(a.hotkeyReq)
 		a.hotkeyReq = ""
 	}
+}
+
+func (a *App) registerHotkey(settings core.HotkeySettings) error {
+	a.unregisterHotkeys()
 	if !settings.Enabled {
 		return nil
 	}
@@ -248,12 +257,46 @@ func (a *App) registerHotkey(settings core.HotkeySettings) error {
 		combo = *settings.Combo
 	}
 	accel := comboToAccelerator(combo)
+	doubleTap := winapi.SupportsDoubleTap && settings.DoubleTapEnabled
+	doubleCombo := settings.DoubleTapCombo()
+	if doubleTap && accel == comboToAccelerator(doubleCombo) {
+		return fmt.Errorf("한 번 누르기와 두 번 누르기에 같은 단축키를 사용할 수 없습니다(%s).", accel)
+	}
 	if err := mygo.GlobalShortcut.Register(accel, func() {
 		go a.captureSelection()
 	}); err != nil {
 		return fmt.Errorf("단축키를 등록하지 못했습니다(%s): %v", accel, err)
 	}
 	a.hotkeyReq = accel
+	if doubleTap {
+		if err := a.startDoubleTap(doubleCombo); err != nil {
+			return fmt.Errorf("두 번 누르기 단축키를 시작하지 못했습니다: %v", err)
+		}
+	}
+	return nil
+}
+
+func (a *App) startDoubleTap(combo core.HotkeyCombo) error {
+	copies, stop, err := winapi.ObserveDoubleTap(combo)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.stopDoubleTap = func() {
+		cancel()
+		stop()
+	}
+	go func() {
+		for baseline := range copies {
+			if text := winapi.ReadDoubleTapCopy(ctx, baseline); text != "" {
+				mygo.RunOnMain(func() {
+					if ctx.Err() == nil {
+						a.translateCapturedText(text)
+					}
+				})
+			}
+		}
+	}()
 	return nil
 }
 
@@ -317,18 +360,15 @@ func (a *App) captureSelection() {
 		a.Invalidate()
 		return
 	}
-	a.Mu.Lock()
-	a.SourceText = text
-	a.OutputText = ""
-	a.ExplainNotes = nil
-	a.Tab = tabTranslate
-	a.Mu.Unlock()
+	a.translateCapturedText(text)
+}
+
+func (a *App) translateCapturedText(text string) {
+	a.startTranslate(&text)
 	if win := a.window(); win != nil {
 		win.Show()
 		win.Focus()
 	}
-	a.Invalidate()
-	a.StartTranslate()
 }
 
 func (a *App) window() *mygo.Window {
@@ -389,7 +429,10 @@ func Run() {
 	}
 	supervisor := core.SpawnSupervisor(a.paths.EngineLog())
 	defer supervisor.Shutdown()
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { supervisor.Shutdown() })
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.unregisterHotkeys()
+		supervisor.Shutdown()
+	})
 	a.supervisor = supervisor
 	go a.pumpEvents()
 

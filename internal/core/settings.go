@@ -174,16 +174,26 @@ type HotkeySettings struct {
 	Enabled bool `json:"enabled"`
 	// Combo is registered as a system-wide shortcut; nil = not configured.
 	Combo *HotkeyCombo `json:"combo"`
-	// DoubleTap is modifier+key pressed twice in quick succession, DeepL
-	// style. Kept for settings-file compatibility; the Go app registers
-	// chord triggers through GlobalShortcut only.
-	DoubleTap *HotkeyCombo `json:"double_tap"`
+	// DoubleTap is a key pressed twice while its modifiers stay held.
+	DoubleTap        *HotkeyCombo `json:"double_tap"`
+	DoubleTapEnabled bool         `json:"double_tap_enabled,omitempty"`
 	// Acquisition picks how selected text is captured when a trigger fires.
 	Acquisition AcquisitionMode `json:"acquisition"`
 }
 
+func DefaultDoubleTapCombo() HotkeyCombo {
+	return HotkeyCombo{Ctrl: true, Key: "c"}
+}
+
+func (h HotkeySettings) DoubleTapCombo() HotkeyCombo {
+	if h.DoubleTap != nil {
+		return *h.DoubleTap
+	}
+	return DefaultDoubleTapCombo()
+}
+
 func DefaultHotkeySettings() HotkeySettings {
-	double := HotkeyCombo{Ctrl: true, Key: "c"}
+	double := DefaultDoubleTapCombo()
 	return HotkeySettings{
 		Enabled:     false,
 		Combo:       &HotkeyCombo{Ctrl: true, Shift: true, Key: "c"},
