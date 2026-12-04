@@ -139,9 +139,17 @@ func RecommendedModel() ModelOption {
 	return option
 }
 
-// IsModelFile reports whether the path looks like a GGUF model file.
+// IsModelFile reports whether the path looks like a runnable GGUF translation
+// model file, excluding multimodal vision projector sidecars (mmproj).
 func IsModelFile(name string) bool {
-	return strings.EqualFold(filepath.Ext(name), ".gguf")
+	if !strings.EqualFold(filepath.Ext(name), ".gguf") {
+		return false
+	}
+	return !isProjectorFile(name)
+}
+
+func isProjectorFile(name string) bool {
+	return strings.Contains(strings.ToLower(filepath.Base(name)), "mmproj")
 }
 
 // HumanSize formats a byte count as B/MB/GB.

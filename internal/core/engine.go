@@ -450,6 +450,9 @@ func PickModel(models []string) string {
 	best := ""
 	bestScore := -1000
 	for _, path := range models {
+		if isProjectorFile(path) {
+			continue
+		}
 		score := ModelScore(filepath.Base(path))
 		if score > bestScore {
 			bestScore = score
@@ -462,6 +465,9 @@ func PickModel(models []string) string {
 // ModelScore ranks a model file name.
 func ModelScore(name string) int {
 	name = strings.ToLower(name)
+	if isProjectorFile(name) {
+		return -1000
+	}
 	score := 0
 	switch {
 	case strings.Contains(name, "hy-mt3"):
