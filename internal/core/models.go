@@ -37,14 +37,19 @@ func (m ModelOption) DownloadURL(base string) string {
 func (m ModelOption) SizeLabel() string { return HumanSize(m.SizeBytes) }
 
 // DefaultModelID is the model offered as the default on first run.
-const DefaultModelID = "hy-mt2-1.8b-q4-k-m"
+const DefaultModelID = "hy-mt3-1.8b-q4-k-m"
 
-// Catalog is every model this app offers to download. File names and sizes
-// come from the Hugging Face repositories (tencent/Hy-MT2-1.8B-GGUF and
-// tencent/Hy-MT2-7B-GGUF). The 30B mixture-of-experts model stays out of the
-// one-click list: its 4-bit file needs roughly 18 GB of RAM/VRAM.
+// Catalog is every model this app offers to download, newest family first.
+// File names and sizes come from the Hugging Face repositories
+// (tencent/Hy-MT3-1.8B-GGUF, tencent/Hy-MT3-7B-GGUF, tencent/Hy-MT2-1.8B-GGUF
+// and tencent/Hy-MT2-7B-GGUF). The 30B mixture-of-experts models stay out of
+// the one-click list: their 4-bit files need roughly 18 GB of RAM/VRAM.
 var Catalog = []ModelOption{
-	{"hy-mt2-1.8b-q4-k-m", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q4_K_M.gguf", 1_133_080_448, "CPU에서도 빠릅니다. 대부분의 PC에 권장합니다.", true},
+	{"hy-mt3-1.8b-q4-k-m", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q4_K_M.gguf", 1_348_432_160, "최신 3세대. CPU에서도 빠릅니다. 대부분의 PC에 권장합니다.", true},
+	{"hy-mt3-1.8b-q8-0", "Hy-MT3-1.8B", "tencent/Hy-MT3-1.8B-GGUF", "Hy-MT3-1.8B-Q8_0.gguf", 1_908_528_448, "최신 3세대, 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
+	{"hy-mt3-7b-q4-k-m", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q4_K_M.gguf", 5_145_531_232, "최신 3세대 품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},
+	{"hy-mt3-7b-q8-0", "Hy-MT3-7B", "tencent/Hy-MT3-7B-GGUF", "Hy-MT3-7B-Q8_0.gguf", 8_725_748_608, "최신 3세대 7B 최고 품질. RAM 12GB 이상 권장.", false},
+	{"hy-mt2-1.8b-q4-k-m", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q4_K_M.gguf", 1_133_080_448, "이전 세대. 가장 가볍고 CPU에서도 빠릅니다.", false},
 	{"hy-mt2-1.8b-q6-k", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q6_K.gguf", 1_474_785_120, "조금 더 높은 품질, 메모리 여유가 있을 때.", false},
 	{"hy-mt2-1.8b-q8-0", "Hy-MT2-1.8B", "tencent/Hy-MT2-1.8B-GGUF", "Hy-MT2-1.8B-Q8_0.gguf", 1_908_528_192, "거의 원본에 가까운 품질. RAM 4GB 이상 권장.", false},
 	{"hy-mt2-7b-q4-k-m", "Hy-MT2-7B", "tencent/Hy-MT2-7B-GGUF", "Hy-MT2-7B-Q4_K_M.gguf", 4_624_648_896, "품질 우선. RAM 8GB 이상 또는 GPU 권장.", false},

@@ -29,14 +29,42 @@ func TestCatalogueEntriesAreConsistent(t *testing.T) {
 	}
 }
 
+func TestCatalogueListsHyMT3FirstAndKeepsHyMT2(t *testing.T) {
+	if !strings.HasPrefix(Catalog[0].Family, "Hy-MT3") || !Catalog[0].Recommended {
+		t.Fatalf("first entry = %+v", Catalog[0])
+	}
+	seen := map[string]bool{}
+	recommended := 0
+	for _, option := range Catalog {
+		if seen[option.ID] {
+			t.Fatalf("duplicate id %s", option.ID)
+		}
+		seen[option.ID] = true
+		if option.Recommended {
+			recommended++
+		}
+		if !strings.HasPrefix(option.Repo, "tencent/"+option.Family+"-GGUF") {
+			t.Fatalf("%s repo %s does not match family %s", option.ID, option.Repo, option.Family)
+		}
+	}
+	if recommended != 1 {
+		t.Fatalf("recommended entries = %d", recommended)
+	}
+	for _, id := range []string{"hy-mt3-1.8b-q4-k-m", "hy-mt3-1.8b-q8-0", "hy-mt3-7b-q4-k-m", "hy-mt3-7b-q8-0", "hy-mt2-1.8b-q4-k-m", "hy-mt2-7b-q8-0"} {
+		if !seen[id] {
+			t.Fatalf("missing %s", id)
+		}
+	}
+}
+
 func TestBuildsDownloadURLsForHuggingFaceAndMirrors(t *testing.T) {
 	option := RecommendedModel()
 	if got := option.DownloadURL("https://huggingface.co/"); got !=
-		"https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf?download=true" {
+		"https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf?download=true" {
 		t.Fatalf("url = %s", got)
 	}
 	if got := option.DownloadURL("https://hf-mirror.com"); got !=
-		"https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf?download=true" {
+		"https://hf-mirror.com/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf?download=true" {
 		t.Fatalf("mirror url = %s", got)
 	}
 }
