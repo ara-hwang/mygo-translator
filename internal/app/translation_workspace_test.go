@@ -282,3 +282,41 @@ func TestModelCatalogSpecsCollapseAndAdaptToWidth(t *testing.T) {
 		t.Fatalf("expected 3-column horizontal layout at 1120px: ram=%+v vram=%+v dev=%+v", ramW, vramW, devW)
 	}
 }
+
+func TestModelCatalogShowsHardwareFitBadges(t *testing.T) {
+	const gb = 1024 * 1024 * 1024
+	a := workspaceApp()
+	a.Tab = tabModels
+	a.ModelSel = autoModelLabel
+	a.SystemSpecs = core.SystemSpecs{
+		TotalRAMBytes: 16 * gb,
+		VRAMBytes:     0,
+		VRAMDetected:  true,
+		FreeDiskBytes: 20 * gb,
+	}
+	// Expand both a small CPU-friendly model (충분 + CPU 가능) and a 9B Q8_0 model (가능 + 부족).
+	a.toggleSpec("hy-mt3-1.8b-q4-k-m")
+	a.toggleSpec("index-translate-9b-q8-0")
+
+	tt := ui.NewTester(a.view, 920, 900)
+	if _, ok := tt.Find("내 PC: RAM 16 GB · 전용 GPU 없음 · 디스크 여유 20.00 GB"); !ok {
+		t.Fatal("expected PC hardware summary in model catalog header")
+	}
+	if _, ok := tt.Find("충분"); !ok {
+		t.Fatal("expected 충분 badge")
+	}
+	if _, ok := tt.Find("CPU 가능"); !ok {
+		t.Fatal("expected CPU 가능 badge")
+	}
+	if _, ok := tt.Find("부족"); !ok {
+		t.Fatal("expected 부족 badge")
+	}
+
+	// refreshLocalModels updates FreeDiskBytes from the models directory volume.
+	a.paths = core.AppPathsFromRoot(t.TempDir())
+	a.SystemSpecs.FreeDiskBytes = 1
+	a.refreshLocalModels()
+	if got := a.systemSpecsView().FreeDiskBytes; got <= 1 {
+		t.Fatalf("refreshLocalModels did not update FreeDiskBytes: got %d", got)
+	}
+}
