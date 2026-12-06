@@ -82,3 +82,36 @@ func TestSettingsDraftScopesChanges(t *testing.T) {
 		t.Fatal("invalid port was not rejected")
 	}
 }
+
+func TestSettingsDraftResetToDefaultsScopesSection(t *testing.T) {
+	var draft SettingsDraft
+	saved := DefaultSettings()
+	for _, section := range []SettingsSection{SettingsGeneral, SettingsTranslation, SettingsEngine} {
+		draft.Revert(section, saved)
+		if !draft.IsDefault(section) {
+			t.Fatalf("section %d should start as default", section)
+		}
+	}
+
+	draft.Appearance = AppearanceDark
+	draft.Prompt.Style = "격식체"
+	draft.ServerForm.Port = "9999"
+	for _, section := range []SettingsSection{SettingsGeneral, SettingsTranslation, SettingsEngine} {
+		if draft.IsDefault(section) {
+			t.Fatalf("section %d should not be default after edits", section)
+		}
+	}
+
+	draft.ResetToDefaults(SettingsTranslation)
+	if !draft.IsDefault(SettingsTranslation) || draft.Prompt.Style != "" {
+		t.Fatalf("translation reset failed: %+v", draft.Prompt)
+	}
+	if draft.Appearance != AppearanceDark || draft.ServerForm.Port != "9999" {
+		t.Fatal("resetting translation touched other sections")
+	}
+
+	draft.ResetToDefaults(SettingsEngine)
+	if !draft.IsDefault(SettingsEngine) || draft.ServerForm.Port != "8788" {
+		t.Fatalf("engine reset failed: %+v", draft.ServerForm)
+	}
+}

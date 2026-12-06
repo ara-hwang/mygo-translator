@@ -3,7 +3,11 @@ package app
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -27,10 +31,17 @@ var (
 	promptLanguageValues   = []core.PromptLanguage{core.PromptAuto, core.PromptEnglish, core.PromptChinese}
 	historyRetentionLabels = []string{"최근 7일", "최근 30일", "무제한"}
 	historyRetentionValues = []int{7, 30, 0}
+	stylePresets           = []struct {
+		label, prompt string
+	}{
+		{"자연스럽게", "자연스럽고 매끄러운 표현으로 번역"},
+		{"격식체", "정중한 격식체(합쇼체)로 번역"},
+		{"구어체", "친근하고 자연스러운 구어체(해요체)로 번역"},
+		{"기술 문서", "간결하고 명확한 기술 문서 문체로 번역"},
+	}
 )
 
-func (a *App) resetSettingsDraft(section core.SettingsSection) {
-	a.SettingsDraft.Revert(section, a.settings)
+func (a *App) syncSettingsDraftControls(section core.SettingsSection) {
 	switch section {
 	case core.SettingsGeneral:
 		a.AppearanceSel = max(0, slices.Index(appearanceValues, a.SettingsDraft.Appearance))
@@ -39,6 +50,106 @@ func (a *App) resetSettingsDraft(section core.SettingsSection) {
 		i := max(0, slices.Index(promptLanguageValues, a.SettingsDraft.Prompt.Language))
 		a.PromptLanguageSel = promptLanguageLabels[i]
 	}
+}
+
+func (a *App) resetSettingsDraft(section core.SettingsSection) {
+	a.SettingsDraft.Revert(section, a.settings)
+	a.syncSettingsDraftControls(section)
+}
+
+func (a *App) resetSettingsDraftToDefaults(section core.SettingsSection) {
+	a.SettingsDraft.ResetToDefaults(section)
+	a.syncSettingsDraftControls(section)
+}
+
+func (a *App) applyRecommendedServerTuning() {
+	a.Mu.Lock()
+	threads, gpuLayers := core.RecommendedServerTuning(a.SystemSpecs, runtime.NumCPU())
+	a.ServerForm.Threads = strconv.Itoa(threads)
+	a.ServerForm.GPULayers = strconv.Itoa(gpuLayers)
+	a.Notice = fmt.Sprintf("내 PC 권장값(스레드 %d, GPU 레이어 %d)을 적용했습니다. 저장하면 반영됩니다.", threads, gpuLayers)
+	a.Mu.Unlock()
+	a.Invalidate()
+}
+
+func (a *App) saveEngineSettingsAndRestart() {
+	a.Mu.Lock()
+	if a.Streaming {
+		a.Notice = "번역 중에는 엔진 설정을 변경할 수 없습니다."
+		a.Mu.Unlock()
+		a.Invalidate()
+		return
+	}
+	next, err := a.SettingsDraft.Apply(core.SettingsEngine, a.settings)
+	if err != nil {
+		a.Notice = err.Error()
+		a.Mu.Unlock()
+		a.Invalidate()
+		return
+	}
+	if err := next.Save(a.paths.SettingsFile()); err != nil {
+		a.Notice = fmt.Sprintf("설정을 저장하지 못했습니다: %v", err)
+		a.Mu.Unlock()
+		a.Invalidate()
+		return
+	}
+	a.settings.Server = next.Server
+	a.resetSettingsDraft(core.SettingsEngine)
+	a.Notice = "엔진 설정을 저장하고 엔진을 재시작합니다."
+	a.Mu.Unlock()
+	a.RestartEngine()
+}
+
+func (a *App) browseRuntimePath() {
+	a.Mu.Lock()
+	current := strings.TrimSpace(a.ServerForm.RuntimePath)
+	defaultDir := a.paths.RuntimeDir()
+	a.Mu.Unlock()
+	if current != "" {
+		if dir := filepath.Dir(current); dir != "" {
+			defaultDir = dir
+		}
+	}
+	parent := a.window()
+	go func() {
+		opts := mygo.OpenDialogOptions{
+			Parent:      parent,
+			Title:       "llama-server 실행 파일 선택",
+			DefaultPath: defaultDir,
+		}
+		if runtime.GOOS == "windows" {
+			opts.Filters = []mygo.FileFilter{{Name: "실행 파일", Extensions: []string{"exe"}}}
+		}
+		picked, err := mygo.Dialog.Open(opts)
+		if err != nil || len(picked) == 0 || strings.TrimSpace(picked[0]) == "" {
+			return
+		}
+		a.Mu.Lock()
+		a.ServerForm.RuntimePath = picked[0]
+		a.Mu.Unlock()
+		a.Invalidate()
+	}()
+}
+
+func (a *App) openFolder(dir string) {
+	if strings.TrimSpace(dir) == "" {
+		return
+	}
+	go func() {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			a.Mu.Lock()
+			a.Notice = fmt.Sprintf("폴더를 열지 못했습니다: %v", err)
+			a.Mu.Unlock()
+			a.Invalidate()
+			return
+		}
+		if err := mygo.Shell.OpenPath(dir); err != nil {
+			a.Mu.Lock()
+			a.Notice = fmt.Sprintf("폴더를 열지 못했습니다: %v", err)
+			a.Mu.Unlock()
+			a.Invalidate()
+		}
+	}()
 }
 
 func (a *App) engineSettingsLocked() bool {
@@ -183,7 +294,9 @@ func (a *App) settingsSidebar(c *ui.Context, background ui.Color) {
 func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection, title string) {
 	a.Mu.Lock()
 	dirty := a.SettingsDraft.DirtyCount(section, a.settings)
-	engineLocked := a.engineSettingsLocked()
+	isDefault := a.SettingsDraft.IsDefault(section)
+	engineRunning := a.EngineState.IsReady() || a.EngineState.IsBusy()
+	streaming := a.Streaming
 	a.Mu.Unlock()
 	theme := c.Theme()
 	ui.Row(c).Padding(12, 24).Gap(8).AlignItems(ui.Center).
@@ -195,6 +308,15 @@ func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection, title 
 		ui.Text(c, "●").FontSize(9).TextColor(color)
 		ui.Text(c, fmt.Sprintf("저장하지 않은 변경 사항 %d개", dirty)).FontSize(12).TextColor(theme.TextMuted)
 		ui.Box(c).Grow(1)
+		if ui.Button(c, "기본값 복원").Disabled(isDefault).Clicked() {
+			if a.HotkeyRecording {
+				a.cancelHotkeyRecording()
+			}
+			a.Mu.Lock()
+			a.resetSettingsDraftToDefaults(section)
+			a.Mu.Unlock()
+			a.Invalidate()
+		}
 		if ui.Button(c, "변경 취소").Disabled(dirty == 0).Clicked() {
 			if a.HotkeyRecording {
 				a.cancelHotkeyRecording()
@@ -204,12 +326,21 @@ func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection, title 
 			a.Mu.Unlock()
 			a.Invalidate()
 		}
-		if ui.PrimaryButton(c, title+" 설정 저장").
-			Disabled(dirty == 0 || section == core.SettingsEngine && engineLocked).Clicked() {
+		saveLabel := title + " 설정 저장"
+		restartEngine := section == core.SettingsEngine && engineRunning
+		if restartEngine {
+			saveLabel = "저장 후 엔진 재시작"
+		}
+		if ui.PrimaryButton(c, saveLabel).
+			Disabled(dirty == 0 || (section == core.SettingsEngine && streaming)).Clicked() {
 			if a.HotkeyRecording {
 				a.cancelHotkeyRecording()
 			}
-			a.saveSettingsSection(section)
+			if restartEngine {
+				a.saveEngineSettingsAndRestart()
+			} else {
+				a.saveSettingsSection(section)
+			}
 		}
 	})
 }
@@ -284,6 +415,21 @@ func (a *App) generalSettingsView(c *ui.Context) {
 			d.History.RetentionDays = historyRetentionValues[max(0, slices.Index(historyRetentionLabels, a.HistoryRetentionSel))]
 		})
 	})
+	settingsCard(c, func() {
+		settingsRow(c, "데이터 · 로그 폴더", a.paths.Root(), false, func() {
+			ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				if ui.Button(c.Key("open-root"), "데이터 폴더").Clicked() {
+					a.openFolder(a.paths.Root())
+				}
+				if ui.Button(c.Key("open-models"), "모델 폴더").Clicked() {
+					a.openFolder(a.paths.ModelsDir())
+				}
+				if ui.Button(c.Key("open-logs"), "로그 폴더").Clicked() {
+					a.openFolder(a.paths.LogsDir())
+				}
+			})
+		})
+	})
 }
 
 func (a *App) hotkeySettingsControl(c *ui.Context) {
@@ -332,15 +478,30 @@ func (a *App) translationSettingsView(c *ui.Context) {
 		settingsSwitch(c, "번역 후 설명 추가", "주요 표현의 번역 이유를 생성합니다. 시간이 더 걸릴 수 있어요.", &prompt.Explain)
 	})
 	settingsCard(c, func() {
+		settingsRow(c, "스타일 지시문 (선택)", "용어집·구분자 보존이 꺼져 있을 때 번역 말투나 문체로 적용됩니다.", false, func() {
+			ui.Column(c).Shrink(0).Gap(6).Children(func() {
+				ui.TextArea(c, &prompt.Style).Label("스타일 지시문").FillWidth().Height(62)
+				ui.Row(c.Key("style-presets")).Gap(4).AlignItems(ui.Center).Children(func() {
+					for _, preset := range stylePresets {
+						if ui.Button(c.Key("preset-"+preset.label), preset.label).Clicked() {
+							prompt.Style = preset.prompt
+						}
+					}
+					if strings.TrimSpace(prompt.Style) != "" {
+						if ui.Button(c.Key("preset-clear"), "비우기").Clicked() {
+							prompt.Style = ""
+						}
+					}
+				})
+			})
+		})
+	})
+	settingsCard(c, func() {
 		settingsSwitch(c, "용어집 사용", "지정한 용어를 번역에 반영합니다.", &prompt.UseGlossary)
 		if prompt.UseGlossary {
 			settingsDivider(c)
 			settingsRow(c, "용어집", "한 줄에 원문 => 번역 하나씩 입력하세요.", false, func() {
-				ui.TextArea(c, &prompt.Glossary).Label("용어집").Width(250).Height(92)
-			})
-			settingsDivider(c)
-			settingsRow(c, "스타일 지시문 (선택)", "번역에 사용할 말투나 문체를 입력하세요.", false, func() {
-				ui.TextArea(c, &prompt.Style).Label("스타일 지시문").Width(250).Height(62)
+				ui.TextArea(c, &prompt.Glossary).Label("용어집").Width(260).Height(92)
 			})
 		}
 	})
@@ -348,17 +509,39 @@ func (a *App) translationSettingsView(c *ui.Context) {
 
 func (a *App) engineSettingsView(c *ui.Context) {
 	form := &a.ServerForm
-	ui.Text(c, "엔진을 중지한 상태에서 저장할 수 있습니다. 다음 엔진 시작부터 적용됩니다.").
+	a.Mu.Lock()
+	specs := a.SystemSpecs
+	a.Mu.Unlock()
+	threads, gpuLayers := core.RecommendedServerTuning(specs, runtime.NumCPU())
+	ui.Text(c, "엔진이 실행 중이면 저장 시 자동으로 재시작해 새 설정을 적용합니다.").
 		FontSize(12).TextColor(c.Theme().TextMuted)
 	settingsCard(c, func() {
 		settingsRow(c, "런타임 경로", "llama-server 실행 파일의 절대 경로 · 비우면 자동 탐색", false, func() {
-			ui.TextInput(c, &form.RuntimePath).Label("런타임 경로").Width(240)
+			ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.TextInput(c, &form.RuntimePath).Label("런타임 경로").Width(200)
+				if ui.Button(c.Key("browse-runtime"), "찾아보기").Clicked() {
+					a.browseRuntimePath()
+				}
+			})
 		})
 		settingsDivider(c)
 		settingsSwitch(c, "엔진 자동 시작", "앱을 실행할 때 로컬 번역 엔진을 함께 시작합니다.", &form.AutoStart)
 	})
 	settingsCard(c, func() {
-		for i, field := range []struct {
+		gpuDesc := "CPU 전용 (0)"
+		if gpuLayers < 0 {
+			gpuDesc = "GPU 자동 오프로드 (-1)"
+		}
+		tuningDesc := fmt.Sprintf("권장값: 스레드 %d · %s", threads, gpuDesc)
+		if summary := specs.Summary(); summary != "" {
+			tuningDesc = summary + " · " + tuningDesc
+		}
+		settingsRow(c, "내 PC 권장 성능 설정", tuningDesc, false, func() {
+			if ui.Button(c.Key("apply-pc-tuning"), "권장값 적용").Clicked() {
+				a.applyRecommendedServerTuning()
+			}
+		})
+		for _, field := range []struct {
 			label, description string
 			value              *string
 		}{
@@ -367,9 +550,7 @@ func (a *App) engineSettingsView(c *ui.Context) {
 			{"스레드", "엔진이 사용할 CPU 스레드 수 · 1~64", &form.Threads},
 			{"GPU 레이어", "-1 자동 / 0 CPU / 최대 256", &form.GPULayers},
 		} {
-			if i != 0 {
-				settingsDivider(c)
-			}
+			settingsDivider(c)
 			settingsRow(c, field.label, field.description, false, func() {
 				ui.TextInput(c, field.value).Label(field.label).Width(120)
 			})
