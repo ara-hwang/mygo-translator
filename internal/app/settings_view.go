@@ -121,14 +121,30 @@ func (a *App) browseRuntimePath() {
 			opts.Filters = []mygo.FileFilter{{Name: "실행 파일", Extensions: []string{"exe"}}}
 		}
 		picked, err := mygo.Dialog.Open(opts)
-		if err != nil || len(picked) == 0 || strings.TrimSpace(picked[0]) == "" {
+		if err != nil || len(picked) == 0 {
 			return
 		}
+		a.applyBrowsedRuntimePath(picked[0])
+	}()
+}
+
+func (a *App) applyBrowsedRuntimePath(path string) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return
+	}
+	if !core.IsLocalRuntime(path) {
 		a.Mu.Lock()
-		a.ServerForm.RuntimePath = picked[0]
+		a.Notice = core.ServerBinary() + " 파일을 선택하세요."
 		a.Mu.Unlock()
 		a.Invalidate()
-	}()
+		return
+	}
+	a.Mu.Lock()
+	a.ServerForm.RuntimePath = path
+	a.Notice = ""
+	a.Mu.Unlock()
+	a.Invalidate()
 }
 
 func (a *App) openFolder(dir string) {

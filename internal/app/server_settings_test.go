@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"offline-translator/internal/core"
@@ -106,5 +108,28 @@ func TestApplyRecommendedServerTuningAndResetDefaults(t *testing.T) {
 	a.resetSettingsDraftToDefaults(core.SettingsGeneral)
 	if a.SettingsDraft.Appearance != core.AppearanceSystem || a.AppearanceSel != 0 {
 		t.Fatalf("general defaults reset failed: appearance=%q sel=%d", a.SettingsDraft.Appearance, a.AppearanceSel)
+	}
+}
+
+func TestApplyBrowsedRuntimePathValidation(t *testing.T) {
+	dir := t.TempDir()
+	wrong := filepath.Join(dir, "llama-cli.exe")
+	if err := os.WriteFile(wrong, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	valid := filepath.Join(dir, core.ServerBinary())
+	if err := os.WriteFile(valid, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	a := &App{settings: core.DefaultSettings()}
+	a.applyBrowsedRuntimePath(wrong)
+	if a.ServerForm.RuntimePath != "" || a.Notice == "" {
+		t.Fatalf("wrong runtime should be rejected: path=%q notice=%q", a.ServerForm.RuntimePath, a.Notice)
+	}
+
+	a.applyBrowsedRuntimePath(valid)
+	if a.ServerForm.RuntimePath != valid || a.Notice != "" {
+		t.Fatalf("valid runtime should be accepted: path=%q notice=%q", a.ServerForm.RuntimePath, a.Notice)
 	}
 }
