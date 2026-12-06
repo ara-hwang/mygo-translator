@@ -95,7 +95,6 @@ func (a *App) view(c *ui.Context) {
 	}
 
 	ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
-		mygoRibbon(c)
 		a.navBar(c, guided)
 		ui.Box(c).Grow(1).MinHeight(0).Children(func() {
 			switch tab {

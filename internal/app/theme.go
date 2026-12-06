@@ -3,22 +3,13 @@ package app
 import "github.com/egoist/mygo/ui"
 
 // Official BanG Dream! It's MyGO!!!!! palette:
-// Band blue plus the five member signature colors.
+// Band blue plus member signature colors used across the theme tokens.
 var (
 	mygoBandBlue = ui.Hex("#3388BB")
 	mygoTomori   = ui.Hex("#77BBDD")
 	mygoAnon     = ui.Hex("#FF8899")
 	mygoRana     = ui.Hex("#77DD77")
-	mygoSoyo     = ui.Hex("#FFDD88")
 	mygoTaki     = ui.Hex("#7777AA")
-
-	mygoMemberColors = []ui.Color{
-		mygoTomori,
-		mygoAnon,
-		mygoRana,
-		mygoSoyo,
-		mygoTaki,
-	}
 )
 
 // applyMygoTheme returns a copy of base styled with the MyGO!!!!! palette
@@ -71,14 +62,4 @@ func applyMygoTheme(base *ui.Theme) *ui.Theme {
 // applyAppTheme applies the MyGO!!!!! color palette and embedded font to the frame.
 func applyAppTheme(c *ui.Context) {
 	c.SetTheme(applyMygoTheme(c.Theme()))
-}
-
-// mygoRibbon draws a 3px horizontal accent bar in the five MyGO!!!!! member colors
-// (Tomori, Anon, Rāna, Soyo, Taki) along the top edge of the window.
-func mygoRibbon(c *ui.Context) {
-	ui.Row(c.Key("mygo-ribbon")).FillWidth().Height(3).Children(func() {
-		for _, col := range mygoMemberColors {
-			ui.Box(c).Grow(1).Height(3).Background(col)
-		}
-	})
 }
