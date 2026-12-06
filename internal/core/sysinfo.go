@@ -56,6 +56,26 @@ func (s SystemSpecs) Summary() string {
 	return "내 PC: " + strings.Join(parts, " · ")
 }
 
+// RecommendedServerTuning returns recommended llama-server CPU thread and GPU
+// layer settings for this PC. Dedicated GPUs with at least 2 GiB VRAM use auto
+// GPU offload (-1); otherwise CPU-only (0) is selected.
+func RecommendedServerTuning(specs SystemSpecs, numCPU int) (threads int, gpuLayers int) {
+	threads = numCPU
+	if threads <= 0 {
+		threads = DefaultThreads()
+	}
+	if threads > 8 {
+		threads = 8
+	}
+	if threads < 2 {
+		threads = 2
+	}
+	if specs.VRAMDetected && specs.VRAMBytes >= 2*giB {
+		gpuLayers = -1
+	}
+	return threads, gpuLayers
+}
+
 func formatGiB(bytes uint64) string {
 	gb := float64(bytes) / float64(giB)
 	if gb >= 10 {

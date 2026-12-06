@@ -116,3 +116,24 @@ func TestCatalogSpecNumericThresholdsPopulated(t *testing.T) {
 		}
 	}
 }
+
+func TestRecommendedServerTuning(t *testing.T) {
+	cases := []struct {
+		name      string
+		specs     SystemSpecs
+		numCPU    int
+		wantTh    int
+		wantLayer int
+	}{
+		{"cpu only 4 cores", SystemSpecs{VRAMDetected: true, VRAMBytes: 0}, 4, 4, 0},
+		{"low vram stays cpu", SystemSpecs{VRAMDetected: true, VRAMBytes: 1 * giB}, 16, 8, 0},
+		{"dedicated gpu 8gb", SystemSpecs{VRAMDetected: true, VRAMBytes: 8 * giB}, 12, 8, -1},
+		{"single core clamps to 2", SystemSpecs{}, 1, 2, 0},
+	}
+	for _, tc := range cases {
+		th, ngl := RecommendedServerTuning(tc.specs, tc.numCPU)
+		if th != tc.wantTh || ngl != tc.wantLayer {
+			t.Errorf("%s: got (%d, %d), want (%d, %d)", tc.name, th, ngl, tc.wantTh, tc.wantLayer)
+		}
+	}
+}

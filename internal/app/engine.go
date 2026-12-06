@@ -62,6 +62,38 @@ func exeDir() string {
 // StopEngine stops the managed server.
 func (a *App) StopEngine() { a.supervisor.Stop() }
 
+// RestartEngine restarts the managed server with the latest persisted settings.
+func (a *App) RestartEngine() {
+	a.Mu.Lock()
+	if a.Streaming {
+		a.Mu.Unlock()
+		return
+	}
+	setup := a.resolveSetup()
+	if setup.Step() != core.SetupStart {
+		a.guidedSetup = true
+		a.Tab = tabModels
+		a.Mu.Unlock()
+		if a.supervisor != nil {
+			a.supervisor.Stop()
+		}
+		a.Invalidate()
+		return
+	}
+	config := setup.LaunchConfig(a.settings.Server)
+	a.runningModel = setup.Model
+	a.EngineState = core.EngineState{Kind: core.EngineStarting}
+	changed := a.reconcileLanguagesLocked()
+	a.Mu.Unlock()
+	if changed {
+		go a.persistSettings()
+	}
+	a.Invalidate()
+	if a.supervisor != nil {
+		a.supervisor.Start(config)
+	}
+}
+
 // engineEventSink publishes supervisor events into app state.
 func (a *App) engineEventSink(event core.EngineEvent) {
 	if event.State != nil {

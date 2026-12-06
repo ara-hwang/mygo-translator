@@ -39,6 +39,16 @@ func (d *SettingsDraft) Revert(section SettingsSection, s Settings) {
 	}
 }
 
+// ResetToDefaults loads default settings for only the requested section.
+func (d *SettingsDraft) ResetToDefaults(section SettingsSection) {
+	d.Revert(section, DefaultSettings())
+}
+
+// IsDefault reports whether the draft for section already matches DefaultSettings.
+func (d SettingsDraft) IsDefault(section SettingsSection) bool {
+	return d.DirtyCount(section, DefaultSettings()) == 0
+}
+
 // Apply updates only the settings owned by section, using the latest base.
 func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, error) {
 	switch section {
