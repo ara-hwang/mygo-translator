@@ -33,6 +33,7 @@ func TestSettingsDraftScopesChanges(t *testing.T) {
 		}
 	}
 	draft.Appearance = AppearanceDark
+	draft.AccentColor = AccentTaki
 	draft.History.Enabled = true
 	draft.History.RetentionDays = 30
 	draft.HotkeyCombo.Key = "x"
@@ -42,14 +43,14 @@ func TestSettingsDraftScopesChanges(t *testing.T) {
 	if saved.Hotkey.Combo.Key == "x" {
 		t.Fatal("draft changed the current hotkey before save")
 	}
-	for section, want := range map[SettingsSection]int{SettingsGeneral: 4, SettingsTranslation: 2, SettingsEngine: 1} {
+	for section, want := range map[SettingsSection]int{SettingsGeneral: 5, SettingsTranslation: 2, SettingsEngine: 1} {
 		if got := draft.DirtyCount(section, saved); got != want {
 			t.Errorf("section %d: found %d changes, want %d", section, got, want)
 		}
 	}
 
 	general, err := draft.Apply(SettingsGeneral, saved)
-	if err != nil || general.Appearance != AppearanceDark || !general.History.Enabled ||
+	if err != nil || general.Appearance != AppearanceDark || general.AccentColor != AccentTaki || !general.History.Enabled ||
 		general.History.RetentionDays != 30 || general.Hotkey.Combo.Key != "x" ||
 		general.Prompt != saved.Prompt || general.Server != saved.Server {
 		t.Fatalf("general apply: %+v (%v)", general, err)

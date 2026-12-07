@@ -12,12 +12,16 @@ func TestGeneralSettingsSaveWithUnregisteredHotkey(t *testing.T) {
 	a.settings.Hotkey.Enabled = true
 	a.resetSettingsDraft(core.SettingsGeneral)
 	a.SettingsDraft.Appearance = core.AppearanceDark
+	a.SettingsDraft.AccentColor = core.AccentRana
 	saved, err := a.commitSettingsSection(core.SettingsGeneral, func(core.HotkeySettings) error {
 		t.Fatal("unchanged hotkey was registered again")
 		return nil
 	})
 	if !saved || err != nil {
 		t.Fatalf("theme was not saved: %v", err)
+	}
+	if a.settings.AccentColor != core.AccentRana {
+		t.Fatalf("accent color = %q, want %q", a.settings.AccentColor, core.AccentRana)
 	}
 
 	a.SettingsDraft.History.Enabled = true

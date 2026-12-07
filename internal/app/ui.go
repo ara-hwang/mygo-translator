@@ -72,7 +72,7 @@ const appFontFamily = "Pretendard Variable"
 
 // view is the root of the whole window: a tab row and the active tab surface.
 func (a *App) view(c *ui.Context) {
-	applyAppTheme(c)
+	a.applyAppTheme(c)
 	a.noticeLock()
 	a.Mu.Lock()
 	tab := a.Tab

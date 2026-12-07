@@ -268,6 +268,18 @@ const (
 	AppearanceDark   Appearance = "dark"
 )
 
+// AccentColor picks the MyGO!!!!! signature color used for UI accents.
+type AccentColor string
+
+const (
+	AccentMygo   AccentColor = "mygo"
+	AccentTomori AccentColor = "tomori"
+	AccentAnon   AccentColor = "anon"
+	AccentRana   AccentColor = "rana"
+	AccentSoyo   AccentColor = "soyo"
+	AccentTaki   AccentColor = "taki"
+)
+
 // Settings is everything the application persists.
 type Settings struct {
 	History    HistorySettings `json:"history"`
@@ -280,6 +292,7 @@ type Settings struct {
 	AutoSource   bool               `json:"auto_source"`
 	DownloadBase string             `json:"download_base"`
 	Appearance   Appearance         `json:"appearance"`
+	AccentColor  AccentColor        `json:"accent_color,omitempty"`
 	Server       ServerSettings     `json:"server"`
 	Generation   GenerationSettings `json:"generation"`
 	Prompt       PromptSettings     `json:"prompt"`
@@ -324,6 +337,7 @@ func DefaultSettings() Settings {
 		TargetLang:   DefaultTarget().Code,
 		DownloadBase: "https://huggingface.co",
 		Appearance:   AppearanceSystem,
+		AccentColor:  AccentMygo,
 		Server:       DefaultServerSettings(),
 		Generation:   DefaultGenerationSettings(),
 		Prompt:       PromptSettings{}, // zero value of Language is PromptAuto
@@ -371,6 +385,13 @@ func (s Settings) Sanitized() Settings {
 	case AppearanceLight, AppearanceDark, AppearanceSystem:
 	default:
 		san.Appearance = AppearanceSystem
+	}
+
+	san.AccentColor = s.AccentColor
+	switch san.AccentColor {
+	case AccentMygo, AccentTomori, AccentAnon, AccentRana, AccentSoyo, AccentTaki:
+	default:
+		san.AccentColor = AccentMygo
 	}
 
 	// Numbers: defaults arrived from the pre-filled load; sanitize clamps.

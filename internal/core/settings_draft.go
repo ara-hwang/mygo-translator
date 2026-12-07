@@ -11,6 +11,7 @@ const (
 // SettingsDraft isolates edits from the settings currently in use.
 type SettingsDraft struct {
 	Appearance       Appearance
+	AccentColor      AccentColor
 	Desktop          DesktopSettings
 	History          HistorySettings
 	HotkeyEnabled    bool
@@ -24,7 +25,7 @@ type SettingsDraft struct {
 func (d *SettingsDraft) Revert(section SettingsSection, s Settings) {
 	switch section {
 	case SettingsGeneral:
-		d.Appearance, d.Desktop, d.History = s.Appearance, s.Desktop, s.History
+		d.Appearance, d.AccentColor, d.Desktop, d.History = s.Appearance, s.AccentColor, s.Desktop, s.History
 		d.HotkeyEnabled = s.Hotkey.Enabled
 		d.DoubleTapEnabled = s.Hotkey.DoubleTapEnabled
 		d.HotkeyCombo = nil
@@ -53,7 +54,7 @@ func (d SettingsDraft) IsDefault(section SettingsSection) bool {
 func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, error) {
 	switch section {
 	case SettingsGeneral:
-		s.Appearance, s.Desktop, s.History = d.Appearance, d.Desktop, d.History
+		s.Appearance, s.AccentColor, s.Desktop, s.History = d.Appearance, d.AccentColor, d.Desktop, d.History
 		s.Hotkey.Enabled, s.Hotkey.Combo = d.HotkeyEnabled, sanitizeHotkeyCombo(d.HotkeyCombo)
 		s.Hotkey.DoubleTapEnabled = d.DoubleTapEnabled
 	case SettingsTranslation:
@@ -82,6 +83,7 @@ func (d SettingsDraft) DirtyCount(section SettingsSection, s Settings) int {
 	case SettingsGeneral:
 		changes = []bool{
 			d.Appearance != s.Appearance,
+			d.AccentColor != s.AccentColor,
 			d.Desktop.KeepInTray != s.Desktop.KeepInTray,
 			d.Desktop.StartWithWindows != s.Desktop.StartWithWindows,
 			d.HotkeyEnabled != s.Hotkey.Enabled,
