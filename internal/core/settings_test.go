@@ -22,6 +22,9 @@ func TestSettingsDefaultsFollowModelCard(t *testing.T) {
 	if s.Appearance != AppearanceSystem {
 		t.Fatalf("appearance = %v", s.Appearance)
 	}
+	if s.AccentColor != AccentMygo {
+		t.Fatalf("accent_color = %v", s.AccentColor)
+	}
 	if s.Desktop.KeepInTray || s.Desktop.StartWithWindows {
 		t.Fatalf("desktop = %+v", s.Desktop)
 	}
@@ -36,6 +39,7 @@ func TestSettingsRoundTripsThroughDisk(t *testing.T) {
 	s.Prompt.Glossary = "API=>인터페이스"
 	s.Prompt.Explain = true
 	s.Appearance = AppearanceLight
+	s.AccentColor = AccentAnon
 	s.Desktop.KeepInTray = true
 	s.Desktop.StartWithWindows = true
 	if err := s.Save(path); err != nil {
@@ -47,7 +51,7 @@ func TestSettingsRoundTripsThroughDisk(t *testing.T) {
 	}
 	if loaded.SourceLang != s.SourceLang || loaded.TargetLang != "ja" ||
 		loaded.Server.CtxSize != 8192 || loaded.Prompt.Glossary != s.Prompt.Glossary ||
-		loaded.Appearance != AppearanceLight || !loaded.Desktop.KeepInTray || !loaded.Prompt.Explain {
+		loaded.Appearance != AppearanceLight || loaded.AccentColor != AccentAnon || !loaded.Desktop.KeepInTray || !loaded.Prompt.Explain {
 		t.Fatalf("round trip mismatch: %+v", loaded)
 	}
 }
@@ -124,8 +128,15 @@ func TestOlderSettingsFilesGetDefaults(t *testing.T) {
 	if s.Appearance != AppearanceSystem {
 		t.Fatalf("appearance = %v", s.Appearance)
 	}
+	if s.AccentColor != AccentMygo {
+		t.Fatalf("accent_color = %v", s.AccentColor)
+	}
 	if s.Desktop != (DesktopSettings{}) {
 		t.Fatalf("desktop = %+v", s.Desktop)
+	}
+	s.AccentColor = AccentColor("unknown")
+	if s.Sanitized().AccentColor != AccentMygo {
+		t.Fatalf("invalid accent_color must fall back to mygo, got %q", s.Sanitized().AccentColor)
 	}
 }
 

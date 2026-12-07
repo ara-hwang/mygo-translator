@@ -211,7 +211,7 @@ func (a *App) commitSettingsSection(section core.SettingsSection, registerHotkey
 	}
 	switch section {
 	case core.SettingsGeneral:
-		a.settings.Appearance, a.settings.Desktop = next.Appearance, next.Desktop
+		a.settings.Appearance, a.settings.AccentColor, a.settings.Desktop = next.Appearance, next.AccentColor, next.Desktop
 		a.settings.History, a.settings.Hotkey = next.History, next.Hotkey
 		if !a.historyFailed {
 			a.pruneHistoryLocked()
@@ -397,6 +397,10 @@ func (a *App) generalSettingsView(c *ui.Context) {
 			d.Appearance = appearanceValues[a.AppearanceSel]
 		})
 		settingsDivider(c)
+		settingsRow(c, "포인트 컬러", "", false, func() {
+			a.accentColorControl(c)
+		})
+		settingsDivider(c)
 		settingsSwitch(c, "창을 닫아도 트레이에 유지", "", &d.Desktop.KeepInTray)
 		settingsDivider(c)
 		settingsSwitch(c, "Windows 시작 시 자동 실행", "", &d.Desktop.StartWithWindows)
@@ -436,6 +440,41 @@ func (a *App) generalSettingsView(c *ui.Context) {
 				}
 			})
 		})
+	})
+}
+
+func (a *App) accentColorControl(c *ui.Context) {
+	d := &a.SettingsDraft
+	theme := c.Theme()
+	current := accentOptionFor(d.AccentColor)
+	if d.AccentColor != current.Value {
+		d.AccentColor = current.Value
+	}
+	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, current.Label).FontSize(12).TextColor(theme.TextMuted)
+		ui.RadioGroup(c.Key("accent-swatches"), func() {
+			for _, opt := range accentOptions {
+				selected := current.Value == opt.Value
+				btn := ui.RadioBase(c.Key("accent-"+string(opt.Value)), &d.AccentColor, opt.Value).
+					Label(opt.Label).
+					Tooltip(opt.Label).
+					Width(26).Height(26).
+					Radius(13).
+					Padding(2).
+					AlignItems(ui.Center).
+					Background(theme.Background)
+				if selected {
+					btn.Border(2, theme.Text)
+				} else if btn.Hovered() {
+					btn.Border(1, theme.TextMuted)
+				} else {
+					btn.Border(1, theme.Border)
+				}
+				btn.Children(func() {
+					ui.Box(c).Width(18).Height(18).Radius(9).Background(opt.Swatch)
+				})
+			}
+		}).Row().Shrink(0).Gap(6).AlignItems(ui.Center).Label("포인트 컬러")
 	})
 }
 

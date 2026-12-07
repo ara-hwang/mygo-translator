@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"offline-translator/internal/core"
 )
 
 func TestApplyMygoThemePreservesModeAndSetsPalette(t *testing.T) {
-	light := applyMygoTheme(ui.LightTheme())
+	light := applyMygoTheme(ui.LightTheme(), core.AccentMygo)
 	if light.Dark {
 		t.Fatal("light theme should stay light")
 	}
@@ -21,7 +22,7 @@ func TestApplyMygoThemePreservesModeAndSetsPalette(t *testing.T) {
 		t.Fatalf("light focus = %v, want %v", light.Focus, mygoTomori)
 	}
 
-	dark := applyMygoTheme(ui.DarkTheme())
+	dark := applyMygoTheme(ui.DarkTheme(), core.AccentMygo)
 	if !dark.Dark {
 		t.Fatal("dark theme should stay dark")
 	}
@@ -34,5 +35,42 @@ func TestApplyMygoThemePreservesModeAndSetsPalette(t *testing.T) {
 	}
 	if light.Background == dark.Background {
 		t.Fatal("light and dark backgrounds must differ")
+	}
+}
+
+func TestApplyMygoThemeSupportsMemberAccents(t *testing.T) {
+	seenLight := map[ui.Color]core.AccentColor{}
+	seenDark := map[ui.Color]core.AccentColor{}
+	for _, opt := range accentOptions {
+		light := applyMygoTheme(ui.LightTheme(), opt.Value)
+		dark := applyMygoTheme(ui.DarkTheme(), opt.Value)
+		if prev, dup := seenLight[light.Accent]; dup {
+			t.Fatalf("light accent %v shared by %q and %q", light.Accent, prev, opt.Value)
+		}
+		if prev, dup := seenDark[dark.Accent]; dup {
+			t.Fatalf("dark accent %v shared by %q and %q", dark.Accent, prev, opt.Value)
+		}
+		seenLight[light.Accent] = opt.Value
+		seenDark[dark.Accent] = opt.Value
+	}
+
+	fallback := applyMygoTheme(ui.LightTheme(), core.AccentColor("unknown"))
+	if fallback.Accent != mygoBandBlue {
+		t.Fatalf("unknown accent = %v, want default %v", fallback.Accent, mygoBandBlue)
+	}
+}
+
+func TestActiveAccentColorPreviewsDraftInSettingsTab(t *testing.T) {
+	a := &App{settings: core.DefaultSettings()}
+	a.resetSettingsDraft(core.SettingsGeneral)
+	a.SettingsDraft.AccentColor = core.AccentAnon
+
+	a.Tab = tabTranslate
+	if got := a.activeAccentColor(); got != core.AccentMygo {
+		t.Fatalf("translate tab accent = %q, want saved %q", got, core.AccentMygo)
+	}
+	a.Tab = tabSettings
+	if got := a.activeAccentColor(); got != core.AccentAnon {
+		t.Fatalf("settings tab accent = %q, want draft %q", got, core.AccentAnon)
 	}
 }
