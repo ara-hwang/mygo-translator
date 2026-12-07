@@ -17,11 +17,11 @@ import (
 )
 
 var settingsSections = [...]struct {
-	nav, title, subtitle string
+	nav, title string
 }{
-	{"일반", "일반", "화면, 시작 동작, 단축키와 기록을 설정하세요."},
-	{"번역 · 용어집", "번역 · 용어집", "번역 지시문과 용어집을 설정하세요."},
-	{"고급 · 엔진", "고급 · 엔진", "로컬 번역 엔진의 실행 옵션을 설정하세요."},
+	{"일반", "일반"},
+	{"번역 · 용어집", "번역 · 용어집"},
+	{"고급 · 엔진", "고급 · 엔진"},
 }
 
 var (
@@ -247,10 +247,7 @@ func (a *App) settingsView(c *ui.Context) {
 			section := a.settingsSection
 			info := settingsSections[section]
 			ui.Scroll(c.Key(info.nav)).Grow(1).MinHeight(0).Padding(22, 24).Gap(12).Children(func() {
-				ui.Column(c).Gap(4).Children(func() {
-					ui.Text(c, info.title).FontSize(19).Bold()
-					ui.Text(c, info.subtitle).FontSize(12).TextColor(theme.TextMuted)
-				})
+				ui.Text(c, info.title).FontSize(19).Bold()
 				switch section {
 				case core.SettingsGeneral:
 					a.generalSettingsView(c)
@@ -302,8 +299,6 @@ func (a *App) settingsSidebar(c *ui.Context, background ui.Color) {
 				a.settingsSection = section
 			}
 		}
-		ui.Text(c, "자주 쓰는 설정은 간단하게,\n엔진 세부 항목은\n따로 관리해요.").
-			Padding(12, 8, 0).FontSize(11).TextColor(theme.TextMuted)
 	})
 }
 
@@ -397,36 +392,32 @@ func settingsDivider(c *ui.Context) {
 func (a *App) generalSettingsView(c *ui.Context) {
 	d := &a.SettingsDraft
 	settingsCard(c, func() {
-		settingsRow(c, "테마", "앱의 화면 모드를 선택하세요.", false, func() {
+		settingsRow(c, "테마", "", false, func() {
 			ui.Segmented(c, &a.AppearanceSel, appearanceLabels...).Label("테마").Shrink(0)
 			d.Appearance = appearanceValues[a.AppearanceSel]
 		})
 		settingsDivider(c)
-		settingsSwitch(c, "창을 닫아도 트레이에 유지", "창을 닫은 뒤에도 단축키로 바로 번역할 수 있어요.", &d.Desktop.KeepInTray)
+		settingsSwitch(c, "창을 닫아도 트레이에 유지", "", &d.Desktop.KeepInTray)
 		settingsDivider(c)
 		settingsSwitch(c, "Windows 시작 시 자동 실행", "", &d.Desktop.StartWithWindows)
 	})
 	settingsCard(c, func() {
-		settingsRow(c, "선택한 텍스트 번역", "다른 앱에서 텍스트를 선택하고 단축키를 누르세요.", false, func() {
+		settingsRow(c, "선택한 텍스트 번역", "", false, func() {
 			a.hotkeySettingsControl(c)
 		})
 		if winapi.SupportsDoubleTap {
 			settingsDivider(c)
 			const label = "복사 단축키 두 번 누르기"
 			combo := comboToAccelerator(a.settings.Hotkey.DoubleTapCombo())
-			settingsRow(c, label, combo+"에서 보조 키를 누른 채 마지막 키를 빠르게 두 번 누르세요.", !d.HotkeyEnabled, func() {
+			settingsRow(c, label, combo+" 빠르게 두 번", !d.HotkeyEnabled, func() {
 				ui.Switch(c, &d.DoubleTapEnabled).Label(label).Shrink(0).Disabled(!d.HotkeyEnabled)
 			})
 		}
 	})
 	settingsCard(c, func() {
-		settingsSwitch(c, "번역 히스토리 저장", "기본은 꺼짐 · 켜면 완료된 번역을 이 컴퓨터에만 저장해요.", &d.History.Enabled)
+		settingsSwitch(c, "번역 히스토리 저장", "", &d.History.Enabled)
 		settingsDivider(c)
-		description := "기간이 지난 기록은 삭제됩니다. 저장을 꺼도 기존 기록은 유지됩니다."
-		if !d.History.Enabled {
-			description = "저장을 켜면 선택할 수 있어요."
-		}
-		settingsRow(c, "보관 기간", description, !d.History.Enabled, func() {
+		settingsRow(c, "보관 기간", "", !d.History.Enabled, func() {
 			ui.Select(c, &a.HistoryRetentionSel, historyRetentionLabels).Label("보관 기간").Width(120).Disabled(!d.History.Enabled)
 			d.History.RetentionDays = historyRetentionValues[max(0, slices.Index(historyRetentionLabels, a.HistoryRetentionSel))]
 		})
@@ -484,17 +475,17 @@ func (a *App) hotkeySettingsControl(c *ui.Context) {
 func (a *App) translationSettingsView(c *ui.Context) {
 	prompt := &a.SettingsDraft.Prompt
 	settingsCard(c, func() {
-		settingsRow(c, "지시문 언어", "자동으로 두면 대상 언어에 맞는 지시문을 사용합니다.", false, func() {
+		settingsRow(c, "지시문 언어", "", false, func() {
 			ui.Select(c, &a.PromptLanguageSel, promptLanguageLabels).Label("지시문 언어").Width(120)
 			prompt.Language = promptLanguageValues[max(0, slices.Index(promptLanguageLabels, a.PromptLanguageSel))]
 		})
 		settingsDivider(c)
-		settingsSwitch(c, "구분자 원형 보존", "코드에 사용된 구분자 등을 원형 그대로 유지하도록 지시합니다.", &prompt.PreserveDelimiters)
+		settingsSwitch(c, "구분자 원형 보존", "", &prompt.PreserveDelimiters)
 		settingsDivider(c)
-		settingsSwitch(c, "번역 후 설명 추가", "주요 표현의 번역 이유를 생성합니다. 시간이 더 걸릴 수 있어요.", &prompt.Explain)
+		settingsSwitch(c, "번역 후 설명 추가", "", &prompt.Explain)
 	})
 	settingsCard(c, func() {
-		settingsRow(c, "스타일 지시문 (선택)", "용어집·구분자 보존이 꺼져 있을 때 번역 말투나 문체로 적용됩니다.", false, func() {
+		settingsRow(c, "스타일 지시문", "", false, func() {
 			ui.Column(c).Shrink(0).Gap(6).Children(func() {
 				ui.TextArea(c, &prompt.Style).Label("스타일 지시문").FillWidth().Height(62)
 				ui.Row(c.Key("style-presets")).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -513,10 +504,10 @@ func (a *App) translationSettingsView(c *ui.Context) {
 		})
 	})
 	settingsCard(c, func() {
-		settingsSwitch(c, "용어집 사용", "지정한 용어를 번역에 반영합니다.", &prompt.UseGlossary)
+		settingsSwitch(c, "용어집 사용", "", &prompt.UseGlossary)
 		if prompt.UseGlossary {
 			settingsDivider(c)
-			settingsRow(c, "용어집", "한 줄에 원문 => 번역 하나씩 입력하세요.", false, func() {
+			settingsRow(c, "용어집", "원문 => 번역 (줄바꿈 구분)", false, func() {
 				ui.TextArea(c, &prompt.Glossary).Label("용어집").Width(260).Height(92)
 			})
 		}
@@ -529,10 +520,8 @@ func (a *App) engineSettingsView(c *ui.Context) {
 	specs := a.SystemSpecs
 	a.Mu.Unlock()
 	threads, gpuLayers := core.RecommendedServerTuning(specs, runtime.NumCPU())
-	ui.Text(c, "엔진이 실행 중이면 저장 시 자동으로 재시작해 새 설정을 적용합니다.").
-		FontSize(12).TextColor(c.Theme().TextMuted)
 	settingsCard(c, func() {
-		settingsRow(c, "런타임 경로", "llama-server 실행 파일의 절대 경로 · 비우면 자동 탐색", false, func() {
+		settingsRow(c, "런타임 경로", "비우면 자동 탐색", false, func() {
 			ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.TextInput(c, &form.RuntimePath).Label("런타임 경로").Width(200)
 				if ui.Button(c.Key("browse-runtime"), "찾아보기").Clicked() {
@@ -541,7 +530,7 @@ func (a *App) engineSettingsView(c *ui.Context) {
 			})
 		})
 		settingsDivider(c)
-		settingsSwitch(c, "엔진 자동 시작", "앱을 실행할 때 로컬 번역 엔진을 함께 시작합니다.", &form.AutoStart)
+		settingsSwitch(c, "엔진 자동 시작", "", &form.AutoStart)
 	})
 	settingsCard(c, func() {
 		gpuDesc := "CPU 전용 (0)"
@@ -561,9 +550,9 @@ func (a *App) engineSettingsView(c *ui.Context) {
 			label, description string
 			value              *string
 		}{
-			{"포트", "로컬 서버에 연결할 포트 · 1024~65535", &form.Port},
-			{"컨텍스트 크기", "한 번에 처리할 토큰 창 크기 · 512~32768", &form.CtxSize},
-			{"스레드", "엔진이 사용할 CPU 스레드 수 · 1~64", &form.Threads},
+			{"포트", "1024~65535", &form.Port},
+			{"컨텍스트 크기", "512~32768", &form.CtxSize},
+			{"스레드", "1~64", &form.Threads},
 			{"GPU 레이어", "-1 자동 / 0 CPU / 최대 256", &form.GPULayers},
 		} {
 			settingsDivider(c)
