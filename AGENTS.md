@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Windows 11용 오프라인 번역기 Offline Translator 저장소. 제품 소개·사용법은 [README.md](README.md) 참고.
+Windows 11용 오프라인 번역기 Offline Translator 저장소. 제품 소개·사용법은 [README.md](README.md), UI 디자인·문구 규칙은 [DESIGN.md](DESIGN.md) 참고.
 
 ## 명령어
 
