@@ -279,7 +279,7 @@ func (a *App) settingsSidebar(c *ui.Context, background ui.Color) {
 			button := ui.ButtonBase(c.Key(info.nav)).Label(info.nav).Selected(selected).
 				FillWidth().Height(36).PaddingX(9).Radius(5)
 			if selected {
-				button.Background(theme.Accent.Alpha(0.12)).BorderWidth(0, 0, 0, 2).BorderColor(theme.Accent)
+				button.Background(theme.Accent.Alpha(0.12))
 			} else if button.Hovered() {
 				button.Background(theme.SurfaceHover)
 			}
