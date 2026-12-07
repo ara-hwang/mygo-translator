@@ -447,18 +447,21 @@ func (a *App) accentColorControl(c *ui.Context) {
 	d := &a.SettingsDraft
 	theme := c.Theme()
 	current := accentOptionFor(d.AccentColor)
+	if d.AccentColor != current.Value {
+		d.AccentColor = current.Value
+	}
 	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, current.Label).FontSize(12).TextColor(theme.TextMuted)
-		ui.Row(c.Key("accent-swatches")).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.RadioGroup(c.Key("accent-swatches"), func() {
 			for _, opt := range accentOptions {
 				selected := current.Value == opt.Value
-				btn := ui.ButtonBase(c.Key("accent-" + string(opt.Value))).
+				btn := ui.RadioBase(c.Key("accent-"+string(opt.Value)), &d.AccentColor, opt.Value).
 					Label(opt.Label).
 					Tooltip(opt.Label).
-					Selected(selected).
 					Width(26).Height(26).
 					Radius(13).
 					Padding(2).
+					AlignItems(ui.Center).
 					Background(theme.Background)
 				if selected {
 					btn.Border(2, theme.Text)
@@ -470,11 +473,8 @@ func (a *App) accentColorControl(c *ui.Context) {
 				btn.Children(func() {
 					ui.Box(c).Width(18).Height(18).Radius(9).Background(opt.Swatch)
 				})
-				if btn.Clicked() {
-					d.AccentColor = opt.Value
-				}
 			}
-		})
+		}).Row().Shrink(0).Gap(6).AlignItems(ui.Center).Label("포인트 컬러")
 	})
 }
 
