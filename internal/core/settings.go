@@ -272,7 +272,6 @@ const (
 type AccentColor string
 
 const (
-	AccentMygo   AccentColor = "mygo"
 	AccentTomori AccentColor = "tomori"
 	AccentAnon   AccentColor = "anon"
 	AccentRana   AccentColor = "rana"
@@ -337,7 +336,7 @@ func DefaultSettings() Settings {
 		TargetLang:   DefaultTarget().Code,
 		DownloadBase: "https://huggingface.co",
 		Appearance:   AppearanceSystem,
-		AccentColor:  AccentMygo,
+		AccentColor:  AccentTomori,
 		Server:       DefaultServerSettings(),
 		Generation:   DefaultGenerationSettings(),
 		Prompt:       PromptSettings{}, // zero value of Language is PromptAuto
@@ -389,9 +388,9 @@ func (s Settings) Sanitized() Settings {
 
 	san.AccentColor = s.AccentColor
 	switch san.AccentColor {
-	case AccentMygo, AccentTomori, AccentAnon, AccentRana, AccentSoyo, AccentTaki:
+	case AccentTomori, AccentAnon, AccentRana, AccentSoyo, AccentTaki:
 	default:
-		san.AccentColor = AccentMygo
+		san.AccentColor = AccentTomori
 	}
 
 	// Numbers: defaults arrived from the pre-filled load; sanitize clamps.

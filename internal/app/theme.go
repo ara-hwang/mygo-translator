@@ -5,15 +5,13 @@ import (
 	"offline-translator/internal/core"
 )
 
-// Official BanG Dream! It's MyGO!!!!! palette:
-// Band blue plus member signature colors used across the theme tokens.
+// Official BanG Dream! It's MyGO!!!!! member signature colors.
 var (
-	mygoBandBlue = ui.Hex("#3388BB")
-	mygoTomori   = ui.Hex("#77BBDD")
-	mygoAnon     = ui.Hex("#FF8899")
-	mygoRana     = ui.Hex("#77DD77")
-	mygoSoyo     = ui.Hex("#FFDD88")
-	mygoTaki     = ui.Hex("#7777AA")
+	mygoTomori = ui.Hex("#77BBDD")
+	mygoAnon   = ui.Hex("#FF8899")
+	mygoRana   = ui.Hex("#77DD77")
+	mygoSoyo   = ui.Hex("#FFDD88")
+	mygoTaki   = ui.Hex("#7777AA")
 )
 
 type accentTokens struct {
@@ -36,31 +34,6 @@ type accentOption struct {
 }
 
 var accentOptions = []accentOption{
-	{
-		Value:  core.AccentMygo,
-		Label:  "MyGO (기본)",
-		Swatch: mygoBandBlue,
-		Light: accentTokens{
-			accent:         mygoBandBlue,
-			hover:          ui.Hex("#2A76A6"),
-			pressed:        ui.Hex("#22648E"),
-			text:           ui.Hex("#FFFFFF"),
-			inactiveAccent: mygoTomori,
-			focus:          mygoTomori,
-			selection:      mygoBandBlue.Alpha(0.20),
-			scrollbar:      mygoTomori.Alpha(0.55),
-		},
-		Dark: accentTokens{
-			accent:         ui.Hex("#55A4D4"),
-			hover:          mygoTomori,
-			pressed:        mygoBandBlue,
-			text:           ui.Hex("#0D151D"),
-			inactiveAccent: mygoTaki,
-			focus:          mygoTomori,
-			selection:      mygoBandBlue.Alpha(0.32),
-			scrollbar:      mygoTomori.Alpha(0.45),
-		},
-	},
 	{
 		Value:  core.AccentTomori,
 		Label:  "토모리",
