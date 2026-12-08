@@ -22,7 +22,7 @@ func TestSettingsDefaultsFollowModelCard(t *testing.T) {
 	if s.Appearance != AppearanceSystem {
 		t.Fatalf("appearance = %v", s.Appearance)
 	}
-	if s.AccentColor != AccentMygo {
+	if s.AccentColor != AccentTomori {
 		t.Fatalf("accent_color = %v", s.AccentColor)
 	}
 	if s.Desktop.KeepInTray || s.Desktop.StartWithWindows {
@@ -128,15 +128,17 @@ func TestOlderSettingsFilesGetDefaults(t *testing.T) {
 	if s.Appearance != AppearanceSystem {
 		t.Fatalf("appearance = %v", s.Appearance)
 	}
-	if s.AccentColor != AccentMygo {
+	if s.AccentColor != AccentTomori {
 		t.Fatalf("accent_color = %v", s.AccentColor)
 	}
 	if s.Desktop != (DesktopSettings{}) {
 		t.Fatalf("desktop = %+v", s.Desktop)
 	}
-	s.AccentColor = AccentColor("unknown")
-	if s.Sanitized().AccentColor != AccentMygo {
-		t.Fatalf("invalid accent_color must fall back to mygo, got %q", s.Sanitized().AccentColor)
+	for _, legacy := range []AccentColor{"mygo", "unknown"} {
+		s.AccentColor = legacy
+		if s.Sanitized().AccentColor != AccentTomori {
+			t.Fatalf("accent_color %q must fall back to tomori, got %q", legacy, s.Sanitized().AccentColor)
+		}
 	}
 }
 
