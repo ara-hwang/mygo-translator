@@ -40,6 +40,16 @@ func TestApplyMygoThemePreservesModeAndSetsPalette(t *testing.T) {
 	if light.Background == dark.Background {
 		t.Fatal("light and dark backgrounds must differ")
 	}
+	for _, theme := range []*ui.Theme{light, dark} {
+		for _, color := range []ui.Color{
+			theme.Background, theme.Surface, theme.SurfaceHover,
+			theme.SurfacePressed, theme.Border, theme.Text, theme.TextMuted,
+		} {
+			if color.R != color.G || color.G != color.B {
+				t.Fatalf("neutral surface/text color must be achromatic, got %+v", color)
+			}
+		}
+	}
 }
 
 func TestApplyMygoThemeSupportsMemberAccents(t *testing.T) {

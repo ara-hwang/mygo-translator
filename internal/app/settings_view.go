@@ -237,7 +237,7 @@ func hotkeyAccelerator(combo *core.HotkeyCombo) string {
 
 func (a *App) settingsView(c *ui.Context) {
 	theme := c.Theme()
-	pane, side := ui.Hex("#f6f8fc"), ui.Hex("#f2f5fa")
+	pane, side := ui.Hex("#F6F6F6"), ui.Hex("#F2F2F2")
 	if theme.Dark {
 		pane, side = theme.Surface, theme.Background
 	}
