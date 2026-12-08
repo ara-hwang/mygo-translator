@@ -28,18 +28,18 @@ UI 변경·기능 추가 시 이 문서의 색상, 간격, 컴포넌트, 문구 
 
 | 토큰 | Light | Dark | 용도 |
 | --- | --- | --- | --- |
-| `Background` | `#F4F8FB` | `#121922` | 기본 창·카드 배경 |
-| `Surface` | `#EAF2F8` | `#1A2431` | 보조 표면·배지 배경 |
-| `SurfaceHover` | `#DCEAF4` | `#223042` | 호버 배경 |
-| `SurfacePressed` | `#CEE1F0` | `#2B3C52` | 클릭(눌림) 배경 |
-| `Border` | `#C9DCE9` | `#2D3F54` | 카드·구분선 테두리 |
-| `Text` | `#1A2B3C` | `#E8F1F8` | 기본 텍스트 |
-| `TextMuted` | `#526A80` | `#8FA7BD` | 보조 텍스트·범위·메타데이터 |
-| `Accent` | `#3388BB` | `#55A4D4` | 주요 버튼·활성 탭·강조 텍스트 |
-| `AccentHover` | `#2A76A6` | `#77BBDD` | 주요 버튼 호버 |
-| `AccentPressed` | `#22648E` | `#3388BB` | 주요 버튼 클릭 |
+| `Background` | `#FFFFFF` | `#181818` | 기본 창·카드 배경 (무채색) |
+| `Surface` | `#F3F3F3` | `#222222` | 보조 표면·배지 배경 (무채색) |
+| `SurfaceHover` | `#EAEAEA` | `#2C2C2C` | 호버 배경 (무채색) |
+| `SurfacePressed` | `#DFDFDF` | `#363636` | 클릭(눌림) 배경 (무채색) |
+| `Border` | `#DDDDDD` | `#383838` | 카드·구분선 테두리 (무채색) |
+| `Text` | `#1F1F1F` | `#F0F0F0` | 기본 텍스트 (무채색) |
+| `TextMuted` | `#666666` | `#9E9E9E` | 보조 텍스트·범위·메타데이터 (무채색) |
+| `Accent` | `#3D8DB8` (토모리 기본) | `#77BBDD` (토모리 기본) | 주요 버튼·활성 탭·강조 텍스트 |
+| `AccentHover` | `#317BA3` | `#92CBE6` | 주요 버튼 호버 |
+| `AccentPressed` | `#28698C` | `#5AA5CC` | 주요 버튼 클릭 |
 | `AccentText` | `#FFFFFF` | `#0D151D` | Accent 위 텍스트 |
-| `Selection` | `#3388BB` (20%) | `#3388BB` (32%) | 선택 영역 배경 |
+| `Selection` | `#77BBDD` (28%) | `#77BBDD` (30%) | 선택 영역 배경 |
 | `Success` | `#2E8B57` | `#77DD77` | 설치됨·충분·정상 상태 |
 | `Warning` | `#B57C14` | `#F0C869` | 가능·주의 상태 |
 | `Danger` | `#D64560` | `#FF8899` | 부족·오류 상태 |

@@ -178,13 +178,13 @@ func applyMygoTheme(base *ui.Theme, accent core.AccentColor) *ui.Theme {
 	t.Font = appFontFamily
 	opt := accentOptionFor(accent)
 	if t.Dark {
-		t.Background = ui.Hex("#121922")
-		t.Surface = ui.Hex("#1A2431")
-		t.SurfaceHover = ui.Hex("#223042")
-		t.SurfacePressed = ui.Hex("#2B3C52")
-		t.Border = ui.Hex("#2D3F54")
-		t.Text = ui.Hex("#E8F1F8")
-		t.TextMuted = ui.Hex("#8FA7BD")
+		t.Background = ui.Hex("#181818")
+		t.Surface = ui.Hex("#222222")
+		t.SurfaceHover = ui.Hex("#2C2C2C")
+		t.SurfacePressed = ui.Hex("#363636")
+		t.Border = ui.Hex("#383838")
+		t.Text = ui.Hex("#F0F0F0")
+		t.TextMuted = ui.Hex("#9E9E9E")
 		t.Accent = opt.Dark.accent
 		t.AccentHover = opt.Dark.hover
 		t.AccentPressed = opt.Dark.pressed
@@ -197,13 +197,13 @@ func applyMygoTheme(base *ui.Theme, accent core.AccentColor) *ui.Theme {
 		t.Danger = mygoAnon
 		t.Scrollbar = opt.Dark.scrollbar
 	} else {
-		t.Background = ui.Hex("#F4F8FB")
-		t.Surface = ui.Hex("#EAF2F8")
-		t.SurfaceHover = ui.Hex("#DCEAF4")
-		t.SurfacePressed = ui.Hex("#CEE1F0")
-		t.Border = ui.Hex("#C9DCE9")
-		t.Text = ui.Hex("#1A2B3C")
-		t.TextMuted = ui.Hex("#526A80")
+		t.Background = ui.Hex("#FFFFFF")
+		t.Surface = ui.Hex("#F3F3F3")
+		t.SurfaceHover = ui.Hex("#EAEAEA")
+		t.SurfacePressed = ui.Hex("#DFDFDF")
+		t.Border = ui.Hex("#DDDDDD")
+		t.Text = ui.Hex("#1F1F1F")
+		t.TextMuted = ui.Hex("#666666")
 		t.Accent = opt.Light.accent
 		t.AccentHover = opt.Light.hover
 		t.AccentPressed = opt.Light.pressed
