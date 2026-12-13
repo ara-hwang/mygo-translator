@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -29,12 +30,16 @@ func (a *App) setupView(c *ui.Context) {
 	state := a.EngineState
 	downloading := a.DownloadID != ""
 	progress := a.Download
+	runtimeDownloading := a.RuntimeDownloading
+	runtimeProgress := a.RuntimeProgress
+	runtimeErr := a.RuntimeError
+	specs := a.SystemSpecs
 	a.Mu.Unlock()
 	step := setup.Step()
 	if a.setupChoosingModel && step == core.SetupStart {
 		step = core.SetupModel
 	}
-	ui.Scroll(c).Fill().Padding(22).Gap(16).Children(func() {
+	ui.Scroll(c).Fill().Padding(22).Gap(14).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				ui.Text(c, "번역 준비를 마쳐볼까요?").FontSize(22).Bold()
@@ -47,7 +52,7 @@ func (a *App) setupView(c *ui.Context) {
 		setupSteps(c, step)
 		switch step {
 		case core.SetupRuntime:
-			a.setupRuntimeView(c)
+			a.setupRuntimeView(c, specs, runtimeDownloading, runtimeProgress, runtimeErr)
 		case core.SetupModel:
 			a.setupModelView(c, setup.Model != "", downloading, progress)
 		case core.SetupStart:
@@ -96,25 +101,124 @@ func setupPanel(c *ui.Context) ui.Element {
 	return ui.Column(c).Padding(16).Gap(10).Radius(8).Border(1, t.Border).Background(t.Surface)
 }
 
-func (a *App) setupRuntimeView(c *ui.Context) {
+func (a *App) setupRuntimeView(
+	c *ui.Context,
+	specs core.SystemSpecs,
+	downloading bool,
+	progress core.RuntimeInstallProgress,
+	errMsg string,
+) {
+	t := c.Theme()
+	recommended := core.RecommendedRuntimeVariant(specs)
+	if _, ok := core.RuntimeVariantByID(a.setupRuntimeVariant); !ok {
+		a.setupRuntimeVariant = recommended
+	}
+	selected := string(a.setupRuntimeVariant)
+
 	setupPanel(c).Children(func() {
 		ui.Text(c, "llama.cpp 런타임 준비").FontSize(17).Bold()
-		ui.Text(c, "번역 엔진을 실행하려면 llama.cpp 런타임이 필요해요.").FontSize(13)
-		ui.Text(c, "공식 릴리스에서 PC에 맞는 압축 파일을 내려받아 풀고, "+core.ServerBinary()+" 파일을 선택하세요.").FontSize(12).TextColor(c.Theme().TextMuted)
-		ui.Row(c).Gap(8).Children(func() {
-			if ui.PrimaryButton(c, "런타임 다운로드").Clicked() {
-				if err := mygo.Shell.OpenExternal("https://github.com/ggml-org/llama.cpp/releases/tag/b12973"); err != nil {
+		ui.Text(c, "번역 모델을 PC에서 인터넷 없이 실행하려면 llama.cpp 엔진("+core.ServerBinary()+")이 필요해요. 앱과 별도로 배포되므로 처음 한 번만 설치합니다.").FontSize(12)
+		ui.Text(c, "자동 다운로드는 공식 GitHub 릴리스(llama.cpp "+core.RuntimeReleaseTag+")에서 선택한 빌드를 받아 모든 ZIP의 SHA-256 무결성을 검증한 뒤, 필요한 .exe · .dll 파일만 런타임 폴더에 안전하게 설치해요.").FontSize(11).TextColor(t.TextMuted)
+
+		ui.Column(c).Padding(10).Gap(4).Radius(6).Border(1, t.Border).Background(t.Background).Children(func() {
+			if hw := runtimeHardwareSummary(specs); hw != "" {
+				ui.Text(c, hw).FontSize(11).TextColor(t.TextMuted).Ellipsis("…")
+			}
+			ui.Text(c, "설치 위치: "+a.paths.RuntimeDir()).FontSize(11).TextColor(t.TextMuted).Ellipsis("…")
+		})
+
+		ui.Column(c).Gap(8).Children(func() {
+			for i := 0; i < len(core.RuntimeVariants); i += 2 {
+				row := core.RuntimeVariants[i:min(i+2, len(core.RuntimeVariants))]
+				ui.Row(c.Key(fmt.Sprintf("rt-row-%d", i))).Gap(8).AlignItems(ui.Stretch).Children(func() {
+					for _, variant := range row {
+						label := variant.Label
+						if variant.ID == recommended {
+							label += " · 권장"
+						}
+						border := t.Border
+						if variant.ID == a.setupRuntimeVariant {
+							border = t.Accent
+						}
+						ui.Column(c.Key(string(variant.ID))).Width(0).Grow(1).MinWidth(0).Padding(9).Gap(3).Radius(6).Border(1, border).Background(t.Background).Children(func() {
+							ui.Radio(c, &selected, string(variant.ID), label).Disabled(downloading)
+							ui.Text(c, variant.Description).FontSize(11).TextColor(t.TextMuted).MinWidth(0)
+						})
+					}
+					if len(row) == 1 {
+						ui.Box(c).Width(0).Grow(1)
+					}
+				})
+			}
+		})
+		a.setupRuntimeVariant = core.RuntimeVariantID(selected)
+
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			switch {
+			case downloading:
+				if ui.Button(c, "취소").Clicked() {
+					a.CancelRuntimeDownload()
+				}
+				ui.Text(c, "SHA-256 검증이 끝나기 전에는 기존 파일이 변경되지 않아요.").FontSize(11).TextColor(t.TextMuted)
+			case core.RuntimeAutoDownloadSupported():
+				if ui.PrimaryButton(c, "런타임 자동 다운로드").Clicked() {
+					a.StartRuntimeDownload(a.setupRuntimeVariant)
+				}
+				if ui.Button(c, "런타임 파일 선택").Clicked() {
+					a.chooseSetupFile(core.SetupRuntime)
+				}
+				if ui.Button(c, "다시 확인").Clicked() {
+					a.Invalidate()
+				}
+			default:
+				if ui.PrimaryButton(c, "런타임 파일 선택").Clicked() {
+					a.chooseSetupFile(core.SetupRuntime)
+				}
+				if ui.Button(c, "다시 확인").Clicked() {
+					a.Invalidate()
+				}
+				ui.Text(c, "자동 다운로드는 Windows 64비트에서 지원돼요.").FontSize(11).TextColor(t.TextMuted)
+			}
+		})
+
+		if downloading {
+			ui.Progress(c, progress.Fraction()).FillWidth()
+			ui.Text(c, progress.Label()).FontSize(11).TextColor(t.TextMuted)
+		}
+		if errMsg != "" {
+			ui.Text(c, errMsg).FontSize(12).TextColor(t.Danger)
+		}
+	})
+
+	setupPanel(c).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "직접 설치하는 방법").FontSize(13).Bold()
+			ui.Box(c).Grow(1)
+			if ui.Button(c, "GitHub 릴리스 열기").Disabled(downloading).Clicked() {
+				if err := mygo.Shell.OpenExternal(core.RuntimeReleasePageURL); err != nil {
 					c.Toast(err.Error())
 				}
 			}
-			if ui.Button(c, "런타임 파일 선택").Clicked() {
-				a.chooseSetupFile(core.SetupRuntime)
-			}
-			if ui.Button(c, "다시 확인").Clicked() {
-				a.Invalidate()
-			}
 		})
+		ui.Text(c, "1. 공식 릴리스("+core.RuntimeReleaseTag+")에서 PC에 맞는 Windows x64 ZIP을 다운로드합니다. (일반 PC: win-cpu-x64 / NVIDIA GPU: win-cuda-12.4-x64)").FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, "2. ZIP 압축을 한 폴더에 모두 풉니다. NVIDIA CUDA는 cudart-llama-bin-win-cuda-12.4-x64.zip의 DLL도 같은 폴더에 함께 풀어야 합니다.").FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, "3. 위 '런타임 파일 선택'으로 "+core.ServerBinary()+"를 선택하거나, 파일들을 설치 위치 폴더에 넣은 뒤 '다시 확인'을 누르세요.").FontSize(11).TextColor(t.TextMuted)
 	})
+}
+
+func runtimeHardwareSummary(specs core.SystemSpecs) string {
+	summary := specs.Summary()
+	gpu := strings.TrimSpace(specs.GPUName)
+	if summary == "" && gpu == "" {
+		return ""
+	}
+	if summary == "" {
+		return "내 PC: " + gpu
+	}
+	if gpu != "" && !strings.Contains(summary, gpu) {
+		return summary + " · " + gpu
+	}
+	return summary
 }
 
 func (a *App) setupModelView(c *ui.Context, hasModel, downloading bool, progress core.DownloadProgress) {
