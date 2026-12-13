@@ -83,6 +83,7 @@ type App struct {
 	RuntimeDownloading bool
 	RuntimeProgress    core.RuntimeInstallProgress
 	RuntimeError       string
+	appUpdate          appUpdateState
 	Notice             string
 	SourceSelName      string
 	TargetSelName      string
@@ -469,6 +470,7 @@ func Run() {
 	supervisor := core.SpawnSupervisor(a.paths.EngineLog())
 	defer supervisor.Shutdown()
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.cancelAppUpdate()
 		a.CancelRuntimeDownload()
 		a.CancelDownload()
 		a.unregisterHotkeys()

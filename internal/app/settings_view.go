@@ -391,6 +391,9 @@ func settingsDivider(c *ui.Context) {
 
 func (a *App) generalSettingsView(c *ui.Context) {
 	d := &a.SettingsDraft
+	if appUpdateSupported {
+		a.appUpdateView(c)
+	}
 	settingsCard(c, func() {
 		settingsRow(c, "테마", "", false, func() {
 			ui.Segmented(c, &a.AppearanceSel, appearanceLabels...).Label("테마").Shrink(0)
