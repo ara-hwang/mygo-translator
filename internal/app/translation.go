@@ -43,34 +43,21 @@ func (a *App) startTranslate(captured *string) {
 	source := a.SourceText
 	modelKind := a.activeModelKindLocked()
 	persist := a.reconcileLanguagesLocked()
-	targetCode := a.settings.TargetLang
-	promptSettings := a.settings.Prompt
-	generation := a.settings.Generation
-	// With the source select on 자동 the direction is resolved from the text
-	// before the prompt is built. On a detect failure the stored source and
-	// target pair stays as it is.
+	settings := a.settings
+	sourceCode, targetCode := settings.SourceLang, settings.TargetLang
+	promptSettings := settings.Prompt
+	generation := settings.Generation
 	translateNotice := ""
-	if a.SourceSelName == autoSourceLabel && strings.TrimSpace(source) != "" {
-		if detected, ok := core.Detect(source); !ok || !core.ModelSupportsLanguage(modelKind, detected.Code) {
+	if settings.AutoSource && strings.TrimSpace(source) != "" {
+		var detected, swapped bool
+		sourceCode, targetCode, detected, swapped = core.ResolveDirectionForModel(modelKind, source, sourceCode, targetCode)
+		switch {
+		case !detected:
 			translateNotice = "소스 언어를 인식하지 못했습니다. 원문 언어를 직접 선택해 주세요."
-		} else {
-			oldTarget := a.settings.TargetLang
-			sourceCode, newTarget, swapped := core.ResolveDirectionForModel(modelKind, source, a.settings.SourceLang, a.settings.TargetLang)
-			if sourceCode != a.settings.SourceLang || newTarget != oldTarget {
-				persist = true
-			}
-			a.settings.SourceLang = sourceCode
-			a.settings.TargetLang = newTarget
-			targetCode = newTarget
-			if newTarget != oldTarget {
-				a.TargetSelName = languageName(newTarget)
-			}
-			if swapped {
-				translateNotice = "감지된 언어가 타깃과 같아 방향을 바꿉니다."
-			}
+		case swapped:
+			translateNotice = "감지된 언어가 타깃과 같아 방향을 바꿉니다."
 		}
 	}
-	settings := a.settings
 
 	// An empty input is expected; the source editor's placeholder carries
 	// the hint, not the notice bar.
@@ -156,7 +143,7 @@ func (a *App) startTranslate(captured *string) {
 		} else if result != nil {
 			a.OutputText = result.Text
 			if !result.Cancelled && settings.History.Enabled && a.settings.History.Enabled && strings.TrimSpace(result.Text) != "" && !a.historyFailed {
-				a.history = append([]core.HistoryEntry{{CreatedAt: time.Now(), SourceLang: settings.SourceLang, TargetLang: targetCode, Source: source, Translation: result.Text}}, a.history...)
+				a.history = append([]core.HistoryEntry{{CreatedAt: time.Now(), SourceLang: sourceCode, TargetLang: targetCode, Source: source, Translation: result.Text}}, a.history...)
 				a.saveHistoryLocked()
 			}
 			speed := ""
@@ -179,7 +166,7 @@ func (a *App) startTranslate(captured *string) {
 		a.Mu.Unlock()
 		a.Invalidate()
 		if explain {
-			a.explainTranslation(ctx, seq, endpoint, model, modelKind, generation, source, translation, settings.SourceLang, targetCode)
+			a.explainTranslation(ctx, seq, endpoint, model, modelKind, generation, source, translation, sourceCode, targetCode)
 		}
 	}()
 }
