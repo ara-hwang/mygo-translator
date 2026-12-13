@@ -95,6 +95,23 @@ func TestSurfacesServerSideErrorsFromAStream(t *testing.T) {
 	}
 }
 
+func TestInterruptedStreamReturnsPartialResultAndError(t *testing.T) {
+	const chunk = "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n"
+	for _, truncatedBody := range []bool{false, true} {
+		server := sequenceServer(func(w http.ResponseWriter) {
+			if truncatedBody {
+				w.Header().Set("Content-Length", "1000")
+			}
+			fmt.Fprint(w, chunk)
+		})
+		result, err := TranslateStream(ctxOf(t), mustParse(t, server.URL), "hymt", DefaultGenParams(), "Translate", nil)
+		server.Close()
+		if err == nil || result == nil || result.Text != "partial" || result.Cancelled {
+			t.Fatalf("truncated body=%t: result=%+v err=%v", truncatedBody, result, err)
+		}
+	}
+}
+
 func TestSurfacesHTTPErrorsWithACompactBody(t *testing.T) {
 	server := sequenceServer(statusStep(500, `{"error":{"message":"context size exceeded"}}`))
 	defer server.Close()

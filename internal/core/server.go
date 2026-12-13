@@ -362,13 +362,23 @@ scan:
 		}
 	}
 	if !done {
-		if _, err := flush(); err != nil {
+		var err error
+		done, err = flush()
+		if err != nil && ctx.Err() == nil {
 			return nil, err
 		}
 	}
 	result.Cancelled = ctx.Err() != nil
 	result.Text = NormalizeOutput(result.raw)
 	result.TotalMs = time.Since(started).Milliseconds()
+	if !result.Cancelled {
+		if err := scanner.Err(); err != nil {
+			return result, &ChatError{Kind: ChatErrorProtocol, Message: fmt.Sprintf("번역 응답이 끊겼습니다: %v", err)}
+		}
+		if !done && result.FinishReason == "" {
+			return result, &ChatError{Kind: ChatErrorProtocol, Message: "번역이 완료되기 전에 응답이 끝났습니다."}
+		}
+	}
 	return result, nil
 }
 
