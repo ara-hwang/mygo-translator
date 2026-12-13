@@ -10,7 +10,95 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"mygo-translator/internal/core"
 )
+
+func TestAutoSourceResolvesEachTranslationFromSelectedLanguages(t *testing.T) {
+	requests := make(chan string, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		requests <- string(body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Translated\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+
+	a := workspaceApp()
+	a.paths = core.AppPathsFromRoot(t.TempDir())
+	a.settings.AutoSource = true
+	a.settings.TargetLang = "ja"
+	a.settings.History.Enabled = true
+	a.SourceSelName, a.TargetSelName = autoSourceLabel, languageName("ja")
+	a.settings.Server.Port = server.Listener.Addr().(*net.TCPAddr).Port
+	defer a.CancelTranslate()
+
+	redrawn := make(chan struct{}, 1)
+	a.invalidate = func() {
+		select {
+		case redrawn <- struct{}{}:
+		default:
+		}
+	}
+
+	for _, tc := range []struct {
+		text, promptTarget, source, target string
+	}{
+		{"こんにちは", "Korean", "ja", "ko"},
+		{"今天天气真好", "Japanese", "zh", "ja"},
+		{"Hello there", "Japanese", "ko", "ja"},
+	} {
+		a.Mu.Lock()
+		a.SourceText = tc.text
+		a.Mu.Unlock()
+		a.StartTranslate()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		select {
+		case body := <-requests:
+			if !strings.Contains(body, tc.text) || !strings.Contains(body, "into "+tc.promptTarget+".") {
+				t.Fatalf("request for %q should translate into %s, got %s", tc.text, tc.promptTarget, body)
+			}
+		case <-ctx.Done():
+			t.Fatalf("no request for %q", tc.text)
+		}
+		for {
+			a.Mu.Lock()
+			active, notice := a.Streaming, a.Notice
+			a.Mu.Unlock()
+			if !active {
+				break
+			}
+			select {
+			case <-redrawn:
+			case <-ctx.Done():
+				t.Fatalf("translation did not finish: %s", notice)
+			}
+		}
+		a.Mu.Lock()
+		if len(a.history) == 0 {
+			a.Mu.Unlock()
+			t.Fatalf("no history entry for %q", tc.text)
+		}
+		entry := a.history[0]
+		a.Mu.Unlock()
+		if entry.Source != tc.text || entry.SourceLang != tc.source || entry.TargetLang != tc.target {
+			t.Fatalf("history for %q should record %s → %s, got %+v", tc.text, tc.source, tc.target, entry)
+		}
+		cancel()
+	}
+
+	if a.SourceSelName != autoSourceLabel || a.TargetSelName != languageName("ja") ||
+		a.settings.SourceLang != "ko" || a.settings.TargetLang != "ja" {
+		t.Fatalf("automatic directions changed the selected pair: %s/%s (%s → %s)",
+			a.SourceSelName, a.TargetSelName, a.settings.SourceLang, a.settings.TargetLang)
+	}
+}
 
 func TestCapturedTextReplacesStreamingTranslation(t *testing.T) {
 	const oldSource = "The first selection."
