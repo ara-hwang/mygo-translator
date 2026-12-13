@@ -138,6 +138,19 @@ func TestOpenHistoryReconcilesLanguagesWithCurrentModel(t *testing.T) {
 	}
 }
 
+func TestOpenHistoryPreservesSupportedTargetWhenSourceIsUnsupported(t *testing.T) {
+	a := workspaceApp()
+	model := writeTestModelFile(t, t.TempDir(), "Hy-MT2-1.8B-Q4_K_M.gguf")
+	a.settings.Server.ModelPath = &model
+	entry := core.HistoryEntry{SourceLang: "el", TargetLang: "ko", Source: "Γεια", Translation: "안녕하세요"}
+	a.openHistoryEntry(entry)
+	if a.settings.SourceLang != "en" || a.SourceSelName != languageName("en") ||
+		a.settings.TargetLang != "ko" || a.TargetSelName != languageName("ko") || a.OutputText != entry.Translation {
+		t.Fatalf("reopened entry: %s → %s, labels=%q → %q, output=%q; want en → ko with the saved translation",
+			a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName, a.OutputText)
+	}
+}
+
 func TestRunningEngineKeepsLanguageFilterWhenNewModelDownloaded(t *testing.T) {
 	a := workspaceApp()
 	a.settings.Server.ModelPath = nil

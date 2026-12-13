@@ -46,7 +46,11 @@ func (a *App) openHistoryEntry(entry core.HistoryEntry) {
 	a.SourceText, a.OutputText = entry.Source, entry.Translation
 	a.OutputStats, a.ExplainFor = "", ""
 	a.ExplainNotes = nil
-	a.settings.SourceLang, a.settings.TargetLang = entry.SourceLang, entry.TargetLang
+	source := entry.SourceLang
+	if entry.TargetLang == core.DefaultSource().Code && !core.ModelSupportsLanguage(a.activeModelKindLocked(), source) {
+		source = core.DefaultTarget().Code
+	}
+	a.settings.SourceLang, a.settings.TargetLang = source, entry.TargetLang
 	a.settings.AutoSource = false
 	a.reconcileLanguagesLocked()
 	if a.settings.TargetLang != entry.TargetLang {
