@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // startHotkeyRecording releases the existing binding so it can be recorded again.

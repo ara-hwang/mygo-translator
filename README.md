@@ -1,9 +1,9 @@
-# Offline Translator — Windows 11용 오프라인 번역기 (mygo + Tencent Hy-MT3)
+# mygo-translator — Windows 11용 오프라인 번역기 (mygo + Tencent Hy-MT3)
 
 mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니다. 추론은 Tencent의 최신 번역 모델 계열인 **Hy-MT3**(1.8B / 7B / 30B-A3B)와 이전 세대 **Hy-MT2**를 llama.cpp로 로컬에서 실행하며, 인터넷 연결 없이 동작합니다. 네트워크는 모델 파일을 한 번 내려받을 때만 사용합니다.
 
 ```
-┌─ Offline Translator ───────────────────────────────────────────────┐
+┌─ mygo-translator ───────────────────────────────────────────────┐
 │  번역 | 모델 | 설정                          ● 엔진 준비됨          │
 │  언어 [한국어 ▾] ⇄ [영어 ▾]                    A− 14 px  A+         │
 │  ┌ 원문 ─────────────┐  ┌──────────── 번역 ───────┐                 │
@@ -45,13 +45,13 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
 1. **앱 실행**
    GitHub Releases의 설치 마법사(`-setup.exe`) 또는 휴대용 ZIP을 사용하거나, 소스에서 빌드합니다.
    ```powershell
-   git clone <this-repo> offline-translator
-   cd offline-translator
-   go build -trimpath -ldflags "-s -w -H windowsgui" -o dist\offline-translator.exe .
+   git clone <this-repo> mygo-translator
+   cd mygo-translator
+   go build -trimpath -ldflags "-s -w -H windowsgui" -o dist\mygo-translator.exe .
    ```
 
 2. **llama.cpp 런타임 준비**
-   아래 스크립트는 [llama.cpp b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)의 Windows x64 ZIP을 내려받아, 모든 ZIP의 SHA-256이 일치할 때만 압축을 풀고 `%LOCALAPPDATA%\offline-translator\runtime\`에 설치합니다.
+   아래 스크립트는 [llama.cpp b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)의 Windows x64 ZIP을 내려받아, 모든 ZIP의 SHA-256이 일치할 때만 압축을 풀고 `%LOCALAPPDATA%\mygo-translator\runtime\`에 설치합니다.
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\setup-runtime.ps1 -Variant cpu
    ```
@@ -59,7 +59,7 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
 
 3. **모델 다운로드**
    앱 실행 → **모델** 탭 → `Hy-MT3-1.8B-Q4_K_M.gguf`(권장)의 **설치됨** 여부 확인, 없으면 내려받기. 다운로드가 끝나면 사용할 모델을 선택하고 **모델 적용**을 누른 뒤 엔진을 시작합니다. **자동 선택**은 모델 폴더에서 권장 모델을 우선 선택합니다. 파일을 직접 넣었다면 **목록 새로고침**을 누르세요.
-   사내망 등으로 다운로드가 안 되면 `.gguf` 파일을 직접 `%LOCALAPPDATA%\offline-translator\models\`에 넣으세요.
+   사내망 등으로 다운로드가 안 되면 `.gguf` 파일을 직접 `%LOCALAPPDATA%\mygo-translator\models\`에 넣으세요.
 
 4. **번역**
    원문을 입력하거나 **붙여넣기**를 누른 뒤 **번역하기** 또는 `Ctrl+Enter`로 번역합니다. 번역 탭의 글자 크기(`A−` / `A+`)로 양쪽 에디터 크기를 조절할 수 있습니다.
@@ -122,10 +122,10 @@ Zed	제드
 
 ## 저장 위치
 
-- 기본: `%LOCALAPPDATA%\offline-translator\` (`settings.json`, `models\`, `runtime\`, `logs\`)
+- 기본: `%LOCALAPPDATA%\mygo-translator\` (`settings.json`, `models\`, `runtime\`, `logs\`)
 - 포터블 모드: exe 옆에 `portable.txt` 파일이나 `models` 폴더가 있으면 exe 폴더를 사용합니다.
 
-기존 `%LOCALAPPDATA%\HyMT\` 데이터는 자동으로 이동하거나 복사하지 않습니다. 기존 설정, 모델, 런타임을 계속 사용하려면 앱을 종료한 뒤 필요한 파일을 새 폴더에 직접 복사하세요.
+`%LOCALAPPDATA%\mygo-translator\`가 없는 경우 첫 실행 시 기존 `%LOCALAPPDATA%\offline-translator\` 폴더를 새 이름으로 이동합니다. 두 폴더가 모두 있으면 합치거나 덮어쓰지 않습니다. 기존 `%LOCALAPPDATA%\HyMT\` 데이터는 자동으로 이동하거나 복사하지 않습니다.
 
 `settings.json`에는 언어 쌍(출발 언어 자동 감지 상태 포함), 생성 파라미터(기본값은 Tencent 권장값: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, max_tokens 4096), 프롬프트 옵션, 서버 옵션(ctx, threads, GPU layers, port), 트레이·자동 실행 옵션, 단축키 옵션, 에디터 글자 크기가 저장됩니다. 파일 레이아웃은 과거 버전과 호환됩니다.
 
@@ -133,8 +133,8 @@ Zed	제드
 
 | 증상 | 해결 |
 | --- | --- |
-| "사용할 수 있는 문구 없음" | 모델 탭에서 GGUF를 내려받거나 `%LOCALAPPDATA%\offline-translator\models\`에 넣기 |
-| "llama-server를 찾을 수 없습니다" | `%LOCALAPPDATA%\offline-translator\runtime\llama-server.exe` 존재 여부 확인, 또는 `scripts\setup-runtime.ps1` 실행 |
+| "사용할 수 있는 문구 없음" | 모델 탭에서 GGUF를 내려받거나 `%LOCALAPPDATA%\mygo-translator\models\`에 넣기 |
+| "llama-server를 찾을 수 없습니다" | `%LOCALAPPDATA%\mygo-translator\runtime\llama-server.exe` 존재 여부 확인, 또는 `scripts\setup-runtime.ps1` 실행 |
 | 포트 충돌 | 엔진 중지 후 설정 탭에서 포트를 바꾸고 **엔진 설정 적용**, 엔진 재시작 |
 | GPU를 쓰고 싶다 | 설정에서 GPU layers를 99(전부)나 -1(자동)로. CUDA/Vulkan 빌드의 llama-server 필요 |
 | 번역이 느림 | threads를 물리 코어 수에 맞추고, 1.8B Q4 모델 사용 |

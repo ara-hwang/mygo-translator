@@ -12,8 +12,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
-	"offline-translator/internal/winapi"
+	"mygo-translator/internal/core"
+	"mygo-translator/internal/winapi"
 )
 
 var settingsSections = [...]struct {

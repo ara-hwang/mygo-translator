@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Installs a pinned llama.cpp Windows release for Offline Translator.
+  Installs a pinned llama.cpp Windows release for mygo-translator.
 
 .DESCRIPTION
   Downloads the pinned variant directly from GitHub Releases and verifies every
@@ -17,7 +17,7 @@ param(
     [ValidateSet('cpu', 'cuda', 'vulkan', 'hip')]
     [string]$Variant = 'cpu',
 
-    # Defaults to %LOCALAPPDATA%\offline-translator\runtime, or <repo>\runtime in portable mode.
+    # Defaults to %LOCALAPPDATA%\mygo-translator\runtime, or <repo>\runtime in portable mode.
     [string]$Destination,
 
     [switch]$Force
@@ -47,7 +47,12 @@ if (-not $Destination) {
     if ((Test-Path (Join-Path $repoRoot 'portable.txt')) -or (Test-Path (Join-Path $repoRoot 'models'))) {
         $Destination = Join-Path $repoRoot 'runtime'
     } elseif ($env:LOCALAPPDATA) {
-        $Destination = Join-Path $env:LOCALAPPDATA 'offline-translator\runtime'
+        $dataRoot = Join-Path $env:LOCALAPPDATA 'mygo-translator'
+        $legacyRoot = Join-Path $env:LOCALAPPDATA 'offline-translator'
+        if (-not (Test-Path -LiteralPath $dataRoot) -and (Test-Path -LiteralPath $legacyRoot -PathType Container)) {
+            $dataRoot = $legacyRoot
+        }
+        $Destination = Join-Path $dataRoot 'runtime'
     } else {
         $Destination = Join-Path $repoRoot 'runtime'
     }
@@ -61,7 +66,7 @@ if ((Test-Path (Join-Path $Destination 'llama-server.exe')) -and -not $Force) {
     exit 0
 }
 
-$temp = Join-Path $env:TEMP ('hymt-llama-' + [guid]::NewGuid().ToString('N'))
+$temp = Join-Path $env:TEMP ('mygo-translator-llama-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $temp | Out-Null
 
 try {
@@ -93,7 +98,7 @@ try {
     }
 
     Write-Host "Installed $($binaries.Count) files into $Destination" -ForegroundColor Green
-    Write-Host "Restart Offline Translator, or start the engine from the Models tab." -ForegroundColor Green
+    Write-Host "Restart mygo-translator, or start the engine from the Models tab." -ForegroundColor Green
 }
 finally {
     Remove-Item -Recurse -Force $temp -ErrorAction SilentlyContinue

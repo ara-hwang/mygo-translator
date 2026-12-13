@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // StartDownload begins downloading a catalog model with resume support.

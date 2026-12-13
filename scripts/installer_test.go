@@ -46,5 +46,11 @@ func TestInstallerDeletesLoginEntries(t *testing.T) {
 				t.Errorf("installer does not delete %s value %q on uninstall", key, value)
 			}
 		}
+		for _, value := range []string{"Offline Translator", "app.offlinetranslator"} {
+			line := `Root: HKCU; Subkey: "` + key + `"; ValueType: none; ValueName: "` + value + `"; Flags: deletevalue uninsdeletevalue`
+			if !strings.Contains(text, line+"\n") {
+				t.Errorf("installer does not delete legacy %s value %q on install and uninstall", key, value)
+			}
+		}
 	}
 }

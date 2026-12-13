@@ -11,6 +11,41 @@ import (
 	"testing"
 )
 
+func TestSetupRuntimeUsesExistingDataRoot(t *testing.T) {
+	script, err := filepath.Abs("setup-runtime.ps1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		roots []string
+		want  string
+	}{
+		{"legacy only", []string{"offline-translator"}, "offline-translator"},
+		{"both roots", []string{"offline-translator", "mygo-translator"}, "mygo-translator"},
+		{"new only", []string{"mygo-translator"}, "mygo-translator"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			local := t.TempDir()
+			for _, root := range tc.roots {
+				runtime := filepath.Join(local, root, "runtime")
+				if err := os.MkdirAll(runtime, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(runtime, "llama-server.exe"), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script)
+			cmd.Env = append(os.Environ(), "LOCALAPPDATA="+local)
+			out, err := cmd.CombinedOutput()
+			if err != nil || !strings.Contains(string(out), filepath.Join(local, tc.want, "runtime")) {
+				t.Fatalf("runtime destination: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
 func TestSetupRuntimeSHA256(t *testing.T) {
 	script, err := os.ReadFile("setup-runtime.ps1")
 	if err != nil {

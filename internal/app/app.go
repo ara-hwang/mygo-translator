@@ -11,8 +11,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
-	"offline-translator/internal/winapi"
+	"mygo-translator/internal/core"
+	"mygo-translator/internal/winapi"
 )
 
 // CopyTranslation copies the current output without changing its whitespace.
@@ -101,7 +101,8 @@ type App struct {
 // New creates the application state and loads settings.
 func New() *App {
 	a := &App{}
-	a.paths = core.DetectPaths()
+	var migrationErr error
+	a.paths, migrationErr = core.DetectPaths()
 	_ = a.paths.Ensure()
 	a.SystemSpecs = core.DetectSystemSpecs(a.paths.ModelsDir())
 	a.settings, a.Notice = core.LoadOrDefault(a.paths.SettingsFile())
@@ -112,6 +113,9 @@ func New() *App {
 		a.Notice = fmt.Sprintf("히스토리를 읽지 못했습니다: %v", historyErr)
 	} else {
 		a.pruneHistoryLocked()
+	}
+	if migrationErr != nil {
+		a.Notice = strings.TrimSpace(a.Notice + "\n" + fmt.Sprintf("기존 앱 데이터를 새 폴더로 옮기지 못했습니다: %v", migrationErr))
 	}
 	// AutoSource keeps the source select on 자동 across restarts; its stored
 	// concrete language stays as the detect-failure fallback.
@@ -418,12 +422,11 @@ func activateRelaunchedWindow(win relaunchWindow) {
 
 // Run is the app entry: single instance lock, theme, window and tray.
 func Run() {
-	a := New()
-
+	mygo.App.SetName("mygo-translator")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	mygo.App.SetName("Offline Translator")
+	a := New()
 	mygo.App.SetVersion(core.Version)
 	// Register the embedded font once, before the first frame; a failure
 	// keeps the system font instead. See ui.go for the family's use.
@@ -466,7 +469,7 @@ func Run() {
 	mygo.App.WhenReady(func() {
 		hidden := startedAtLogin(a)
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:     "Offline Translator",
+			Title:     "mygo-translator",
 			Page:      mygo.PageOptions{DevTools: mygo.DevToolsDisabled},
 			Width:     920,
 			MinWidth:  700,
@@ -489,7 +492,7 @@ func Run() {
 		})
 		if _, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    trayIconPNG,
-			ToolTip: "Offline Translator",
+			ToolTip: "mygo-translator",
 			Menu: mygo.NewMenu([]*mygo.MenuItem{
 				{Label: "열기", Click: func(*mygo.MenuItem, *mygo.Window) {
 					win.Show()

@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 func workspaceApp() *App {

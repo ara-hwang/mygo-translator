@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // StartEngine starts the managed server for the selected model.

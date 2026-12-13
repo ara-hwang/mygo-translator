@@ -1,7 +1,7 @@
 {
-  "name": "Offline Translator",
-  "slug": "offline-translator",
-  "identifier": "app.offlinetranslator",
+  "name": "mygo-translator",
+  "slug": "mygo-translator",
+  "identifier": "app.mygotranslator",
   "version": "0.2.0",
   "out": "build"
 }
