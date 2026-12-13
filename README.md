@@ -51,7 +51,7 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
    ```
 
 2. **llama.cpp 런타임 준비**
-   아래 스크립트는 [llama.cpp b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)의 Windows x64 ZIP을 내려받아, 모든 ZIP의 SHA-256이 일치할 때만 압축을 풀고 `%LOCALAPPDATA%\mygo-translator\runtime\`에 설치합니다.
+   첫 실행 화면에서 **런타임 자동 다운로드**를 누르면 앱이 [llama.cpp b12973](https://github.com/ggml-org/llama.cpp/releases/tag/b12973)의 Windows x64 ZIP을 직접 내려받아 모든 ZIP의 SHA-256을 검증한 뒤 `%LOCALAPPDATA%\mygo-translator\runtime\`에 설치합니다. PowerShell 스크립트로 미리 설치할 수도 있습니다.
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\setup-runtime.ps1 -Variant cpu
    ```

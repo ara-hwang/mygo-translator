@@ -53,49 +53,54 @@ type App struct {
 	historyFailed       bool
 	HistoryRetentionSel string
 	core.SettingsDraft
-	settingsSection    core.SettingsSection
-	ModelSel           string
-	ExpandedSpecs      map[string]bool
-	SystemSpecs        core.SystemSpecs
-	setupModelID       string
-	setupDetails       bool
-	setupChoosingModel bool
+	settingsSection     core.SettingsSection
+	ModelSel            string
+	ExpandedSpecs       map[string]bool
+	SystemSpecs         core.SystemSpecs
+	setupModelID        string
+	setupRuntimeVariant core.RuntimeVariantID
+	setupDetails        bool
+	setupChoosingModel  bool
 
-	Mu                sync.Mutex
-	Tab               int
-	SourceText        string
-	OutputText        string
-	OutputStats       string
-	ExplainNotes      []string
-	ExplainFor        string
-	Explaining        bool
-	ExplainExpanded   bool
-	translateSeq      int
-	Streaming         bool
-	EngineState       core.EngineState
-	runningModel      string
-	EngineLinesRaw    []string
-	guidedSetup       bool
-	ModelFiles        []string
-	DownloadID        string
-	Download          core.DownloadProgress
-	Notice            string
-	SourceSelName     string
-	TargetSelName     string
-	AppearanceSel     int
-	PromptLanguageSel string
-	HotkeyRecording   bool
+	Mu                 sync.Mutex
+	Tab                int
+	SourceText         string
+	OutputText         string
+	OutputStats        string
+	ExplainNotes       []string
+	ExplainFor         string
+	Explaining         bool
+	ExplainExpanded    bool
+	translateSeq       int
+	Streaming          bool
+	EngineState        core.EngineState
+	runningModel       string
+	EngineLinesRaw     []string
+	guidedSetup        bool
+	ModelFiles         []string
+	DownloadID         string
+	Download           core.DownloadProgress
+	RuntimeDownloading bool
+	RuntimeProgress    core.RuntimeInstallProgress
+	RuntimeError       string
+	Notice             string
+	SourceSelName      string
+	TargetSelName      string
+	AppearanceSel      int
+	PromptLanguageSel  string
+	HotkeyRecording    bool
 
 	winMu      sync.Mutex
 	win        *mygo.Window
 	invalidate func()
 
-	supervisor    *core.Supervisor
-	hotkeyReq     string
-	stopDoubleTap func()
-	cancelMu      sync.Mutex
-	translateC    context.CancelFunc
-	downloadC     context.CancelFunc
+	supervisor       *core.Supervisor
+	hotkeyReq        string
+	stopDoubleTap    func()
+	cancelMu         sync.Mutex
+	translateC       context.CancelFunc
+	downloadC        context.CancelFunc
+	runtimeDownloadC context.CancelFunc
 }
 
 // New creates the application state and loads settings.
@@ -105,6 +110,7 @@ func New() *App {
 	a.paths, migrationErr = core.DetectPaths()
 	_ = a.paths.Ensure()
 	a.SystemSpecs = core.DetectSystemSpecs(a.paths.ModelsDir())
+	a.setupRuntimeVariant = core.RecommendedRuntimeVariant(a.SystemSpecs)
 	a.settings, a.Notice = core.LoadOrDefault(a.paths.SettingsFile())
 	var historyErr error
 	a.history, historyErr = core.LoadHistory(a.historyPath())
@@ -460,6 +466,8 @@ func Run() {
 	supervisor := core.SpawnSupervisor(a.paths.EngineLog())
 	defer supervisor.Shutdown()
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.CancelRuntimeDownload()
+		a.CancelDownload()
 		a.unregisterHotkeys()
 		supervisor.Shutdown()
 	})
