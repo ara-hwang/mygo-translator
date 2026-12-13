@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 func TestEngineSettingsBlockedWhileActive(t *testing.T) {

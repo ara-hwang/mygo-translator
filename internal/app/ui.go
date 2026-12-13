@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // languageNames is the full select option list.

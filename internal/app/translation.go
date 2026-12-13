@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // StartTranslate streams a translation into OutputText.

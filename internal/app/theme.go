@@ -2,7 +2,7 @@ package app
 
 import (
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 // Official BanG Dream! It's MyGO!!!!! member signature colors.

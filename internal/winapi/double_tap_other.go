@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 const SupportsDoubleTap = false

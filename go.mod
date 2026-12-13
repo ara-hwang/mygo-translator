@@ -1,4 +1,4 @@
-module offline-translator
+module mygo-translator
 
 go 1.27.4
 

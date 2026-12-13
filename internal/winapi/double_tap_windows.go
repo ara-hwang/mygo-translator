@@ -14,7 +14,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 const (

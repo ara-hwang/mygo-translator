@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 func TestGeneralSettingsSaveWithUnregisteredHotkey(t *testing.T) {

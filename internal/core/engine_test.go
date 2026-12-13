@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const engineHelperAddr = "OFFLINE_TRANSLATOR_TEST_ENGINE_ADDR"
+const engineHelperAddr = "MYGO_TRANSLATOR_TEST_ENGINE_ADDR"
 
 func TestMain(m *testing.M) {
 	if addr := os.Getenv(engineHelperAddr); addr != "" {

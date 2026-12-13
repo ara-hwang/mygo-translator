@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Offline Translator(mygo-translator) Windows 11 네이티브 UI 디자인 가이드.
+mygo-translator Windows 11 네이티브 UI 디자인 가이드.
 UI 변경·기능 추가 시 이 문서의 색상, 간격, 컴포넌트, 문구 규칙을 따른다.
 
 ## 1. 디자인 원칙

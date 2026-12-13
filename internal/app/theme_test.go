@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"offline-translator/internal/core"
+	"mygo-translator/internal/core"
 )
 
 func TestApplyMygoThemePreservesModeAndSetsPalette(t *testing.T) {

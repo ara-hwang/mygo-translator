@@ -1,4 +1,4 @@
-// Package core is the platform-independent heart of Offline Translator
+// Package core is the platform-independent heart of mygo-translator
 // (previously HyMT), an offline translator built on Tencent's Hy-MT3 and
 // Hy-MT2 GGUF models run through llama.cpp.
 //
