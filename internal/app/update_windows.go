@@ -89,9 +89,13 @@ try {
     Remove-Item -LiteralPath $backup -ErrorAction SilentlyContinue
 } catch {
     $failure = $_
-    if ($replaced) {
+    if ($replaced -or [IO.File]::Exists($backup)) {
         try {
-            [IO.File]::Replace($backup, $target, [NullString]::Value)
+            if (-not [IO.File]::Exists($target)) {
+                [IO.File]::Move($backup, $target)
+            } elseif ($replaced) {
+                [IO.File]::Replace($backup, $target, [NullString]::Value)
+            }
         } catch {
             $failure = "$failure; Backup: $backup; $_"
         }
