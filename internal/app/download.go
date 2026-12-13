@@ -47,15 +47,28 @@ func (a *App) runDownload(ctx context.Context, option core.ModelOption, url, des
 	if info, err := os.Stat(part); err == nil {
 		progress = info.Size()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		a.finishDownload(fmt.Sprintf("다운로드를 시작하지 못했습니다: %v", err))
-		return
+	request := func(offset int64) (*http.Response, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Accept-Encoding", "identity")
+		if offset > 0 {
+			req.Header.Set("Range", "bytes="+strconv.FormatInt(offset, 10)+"-")
+		}
+		return http.DefaultClient.Do(req)
 	}
-	if progress > 0 {
-		req.Header.Set("Range", "bytes="+strconv.FormatInt(progress, 10)+"-")
+	resp, doErr := request(progress)
+	if doErr == nil && progress > 0 && (resp.StatusCode == http.StatusRequestedRangeNotSatisfiable ||
+		(resp.StatusCode == http.StatusPartialContent && !core.ValidModelContentRange(resp.Header.Get("Content-Range"), progress, option.SizeBytes, resp.ContentLength))) {
+		resp.Body.Close()
+		if err := os.Remove(part); err != nil {
+			a.finishDownload(fmt.Sprintf("이어받기 파일을 지우지 못했습니다: %v", err))
+			return
+		}
+		progress = 0
+		resp, doErr = request(0)
 	}
-	resp, doErr := http.DefaultClient.Do(req)
 	if doErr != nil {
 		if ctx.Err() != nil {
 			a.finishDownload("다운로드를 취소했습니다.")
@@ -65,7 +78,7 @@ func (a *App) runDownload(ctx context.Context, option core.ModelOption, url, des
 		return
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+	if resp.StatusCode != http.StatusOK && !(progress > 0 && resp.StatusCode == http.StatusPartialContent) {
 		a.finishDownload(fmt.Sprintf("다운로드할 수 없습니다 (HTTP %d). 다시 시도하세요.", resp.StatusCode))
 		return
 	}
@@ -120,13 +133,24 @@ func (a *App) runDownload(ctx context.Context, option core.ModelOption, url, des
 			return
 		}
 		if readErr != nil {
-			out.Close()
+			closeErr := out.Close()
 			if !errors.Is(readErr, io.EOF) {
 				a.finishDownload(fmt.Sprintf("다운로드 중 오류: %v", readErr))
 				return
 			}
+			if closeErr != nil {
+				a.finishDownload(fmt.Sprintf("파일을 저장하지 못했습니다: %v", closeErr))
+				return
+			}
 			break
 		}
+	}
+	if option.SizeBytes > 0 && written != option.SizeBytes {
+		if written > option.SizeBytes {
+			os.Remove(part)
+		}
+		a.finishDownload(fmt.Sprintf("모델 파일 크기가 올바르지 않습니다 (%d / %d 바이트).", written, option.SizeBytes))
+		return
 	}
 	if err := os.Rename(part, dest); err != nil {
 		a.finishDownload(fmt.Sprintf("완성 파일을 옮기지 못했습니다: %v", err))
@@ -137,10 +161,12 @@ func (a *App) runDownload(ctx context.Context, option core.ModelOption, url, des
 	}
 	a.refreshLocalModels()
 	a.finishDownload("")
-	mygo.NewNotification(mygo.NotificationOptions{
-		Title: "다운로드 완료",
-		Body:  option.FileName(),
-	}).Show()
+	if a.window() != nil {
+		mygo.NewNotification(mygo.NotificationOptions{
+			Title: "다운로드 완료",
+			Body:  option.FileName(),
+		}).Show()
+	}
 }
 
 func (a *App) finishDownload(msg string) {

@@ -41,7 +41,19 @@ func sourceLanguageNamesFor(kind core.ModelKind) []string {
 }
 
 func (a *App) targetLanguageNames() []string {
-	return languageNamesFor(a.activeModelKind())
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	kind := a.activeModelKindLocked()
+	if a.settings.AutoSource {
+		return languageNamesFor(kind)
+	}
+	var names []string
+	for _, lang := range core.LanguagesForModel(kind) {
+		if lang.Code != a.settings.SourceLang {
+			names = append(names, lang.NameKo)
+		}
+	}
+	return names
 }
 
 func (a *App) sourceLanguageNames() []string {

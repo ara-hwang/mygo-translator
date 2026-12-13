@@ -49,6 +49,7 @@ func writeTestModelFile(t *testing.T, dir, name string) string {
 
 func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	a := workspaceApp()
+	a.settings.AutoSource = true
 	dir := t.TempDir()
 	hyMT2 := writeTestModelFile(t, dir, "Hy-MT2-1.8B-Q4_K_M.gguf")
 	a.settings.Server.ModelPath = &hyMT2
@@ -66,6 +67,7 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	}
 
 	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"
+	a.settings.AutoSource = false
 	a.SourceSelName, a.TargetSelName = languageName("el"), languageName("mn-Cyrl")
 	a.settings.Server.ModelPath = &hyMT2
 	if !a.reconcileLanguagesLocked() {
@@ -74,6 +76,25 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	if a.settings.SourceLang != "ko" || a.settings.TargetLang != "en" ||
 		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("en") {
 		t.Fatalf("clamped state = (%q/%q, %q/%q)", a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName)
+	}
+}
+
+func TestTargetPickerExcludesManualSourceOnly(t *testing.T) {
+	a := workspaceApp()
+	a.settings.SourceLang = "ja"
+	a.settings.AutoSource = false
+	if got := a.targetLanguageNames(); len(got) != len(core.Languages)-1 {
+		t.Fatalf("manual target options = %d", len(got))
+	} else {
+		for _, name := range got {
+			if name == languageName("ja") {
+				t.Fatal("manual source was offered as a target")
+			}
+		}
+	}
+	a.settings.AutoSource = true
+	if got := a.targetLanguageNames(); len(got) != len(core.Languages) {
+		t.Fatalf("automatic target options = %d", len(got))
 	}
 }
 
@@ -97,6 +118,36 @@ func TestStoppedEngineIgnoresMissingConfiguredModelPath(t *testing.T) {
 	}
 	if a.settings.SourceLang != "el" || a.settings.TargetLang != "mn-Cyrl" {
 		t.Fatalf("languages were overwritten to %q -> %q after engine stop", a.settings.SourceLang, a.settings.TargetLang)
+	}
+}
+
+func TestOpenHistoryReconcilesLanguagesWithCurrentModel(t *testing.T) {
+	a := workspaceApp()
+	hyMT2 := writeTestModelFile(t, t.TempDir(), "Hy-MT2-1.8B-Q4_K_M.gguf")
+	a.settings.Server.ModelPath = &hyMT2
+	entry := core.HistoryEntry{SourceLang: "en", TargetLang: "el", Source: "Hello", Translation: "Γεια"}
+	a.openHistoryEntry(entry)
+	if a.Tab != tabTranslate || a.SourceText != entry.Source || a.settings.SourceLang != "en" ||
+		a.settings.TargetLang != "ko" || a.TargetSelName != languageName("ko") || a.OutputText != "" {
+		t.Fatalf("reopened entry: %s → %s, target label=%q, output=%q", a.settings.SourceLang, a.settings.TargetLang, a.TargetSelName, a.OutputText)
+	}
+	entry.TargetLang, entry.Translation = "ko", "안녕하세요"
+	a.openHistoryEntry(entry)
+	if a.OutputText != entry.Translation {
+		t.Fatalf("supported translation was not restored: %q", a.OutputText)
+	}
+}
+
+func TestOpenHistoryPreservesSupportedTargetWhenSourceIsUnsupported(t *testing.T) {
+	a := workspaceApp()
+	model := writeTestModelFile(t, t.TempDir(), "Hy-MT2-1.8B-Q4_K_M.gguf")
+	a.settings.Server.ModelPath = &model
+	entry := core.HistoryEntry{SourceLang: "el", TargetLang: "ko", Source: "Γεια", Translation: "안녕하세요"}
+	a.openHistoryEntry(entry)
+	if a.settings.SourceLang != "en" || a.SourceSelName != languageName("en") ||
+		a.settings.TargetLang != "ko" || a.TargetSelName != languageName("ko") || a.OutputText != entry.Translation {
+		t.Fatalf("reopened entry: %s → %s, labels=%q → %q, output=%q; want en → ko with the saved translation",
+			a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName, a.OutputText)
 	}
 }
 

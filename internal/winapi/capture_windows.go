@@ -9,6 +9,7 @@ package winapi
 import (
 	"encoding/binary"
 	"fmt"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -19,6 +20,8 @@ import (
 var (
 	user32                = syscall.NewLazyDLL("user32.dll")
 	kernel32              = syscall.NewLazyDLL("kernel32.dll")
+	gdi32                 = syscall.NewLazyDLL("gdi32.dll")
+	ole32                 = syscall.NewLazyDLL("ole32.dll")
 	procSendInput         = user32.NewProc("SendInput")
 	procOpenClipboard     = user32.NewProc("OpenClipboard")
 	procCloseClipboard    = user32.NewProc("CloseClipboard")
@@ -31,6 +34,13 @@ var (
 	procGlobalUnlock      = kernel32.NewProc("GlobalUnlock")
 	procGlobalSize        = kernel32.NewProc("GlobalSize")
 	procGlobalFree        = kernel32.NewProc("GlobalFree")
+	procEnumFormats       = user32.NewProc("EnumClipboardFormats")
+	procCreateWindow      = user32.NewProc("CreateWindowExW")
+	procDestroyWindow     = user32.NewProc("DestroyWindow")
+	procDuplicateData     = ole32.NewProc("OleDuplicateData")
+	procDeleteObject      = gdi32.NewProc("DeleteObject")
+	procDeleteMetaFile    = gdi32.NewProc("DeleteMetaFile")
+	procDeleteEnhMetaFile = gdi32.NewProc("DeleteEnhMetaFile")
 )
 
 const (
@@ -43,6 +53,14 @@ const (
 	vkRWin              = 0x5C
 	vkC                 = 0x43
 	cfUnicodeText       = 13
+	cfBitmap            = 2
+	cfMetafilePict      = 3
+	cfPalette           = 9
+	cfEnhMetafile       = 14
+	cfOwnerDisplay      = 0x80
+	cfDSPBitmap         = 0x82
+	cfDSPMetafilePict   = 0x83
+	cfDSPEnhMetafile    = 0x8e
 	gmemMoveable        = 0x0002
 	syntheticCopyMarker = 0x4F545243
 
@@ -76,18 +94,35 @@ var inputSize = uint32(unsafe.Sizeof(inputUnion{}))
 func native(addr uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&addr)) }
 
 // CaptureSelected copies the selection of the focused application with a
-// synthetic Ctrl+C and returns its text; the user's previous clipboard text
-// (when there was one) is written back afterwards.
-func CaptureSelected() (string, error) {
-	previous := readClipboardText()
+// synthetic Ctrl+C and restores the previous clipboard contents.
+func CaptureSelected() (text string, err error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	class := [...]uint16{'S', 'T', 'A', 'T', 'I', 'C', 0}
+	win, _, _ := procCreateWindow.Call(0, uintptr(unsafe.Pointer(&class[0])), 0, 0, 0, 0, 0, 0, ^uintptr(2), 0, 0, 0)
+	if win == 0 {
+		return "", fmt.Errorf("클립보드 복원용 창을 만들지 못했습니다.")
+	}
+	defer procDestroyWindow.Call(win)
+	previous, err := backupClipboard(win)
+	if err != nil {
+		return "", err
+	}
+	defer previous.free()
 	baseline := clipboardSequence()
+	defer func() {
+		if clipboardSequence() != baseline {
+			if restoreErr := previous.restore(win); restoreErr != nil {
+				text, err = "", restoreErr
+			}
+		}
+	}()
 	injectCopyChord()
 
 	deadline := time.Now().Add(copyTimeout)
 	for {
 		if clipboardSequence() != baseline {
 			if text := readClipboardText(); text != "" {
-				_ = writeClipboardText(previous)
 				return validateCapture(text)
 			}
 		}
@@ -96,8 +131,95 @@ func CaptureSelected() (string, error) {
 		}
 		time.Sleep(pollInterval)
 	}
-	_ = writeClipboardText(previous)
 	return "", fmt.Errorf("선택한 텍스트를 복사하지 못했습니다. 텍스트를 선택한 상태에서 다시 시도해 주세요.")
+}
+
+type clipboardEntry struct {
+	format, handle uintptr
+}
+
+type clipboardBackup []clipboardEntry
+
+func openClipboard(owner uintptr) bool {
+	for i := 0; i < openAttempts; i++ {
+		if r, _, _ := procOpenClipboard.Call(owner); r != 0 {
+			return true
+		}
+		time.Sleep(openRetry)
+	}
+	return false
+}
+
+func backupClipboard(owner uintptr) (clipboardBackup, error) {
+	if !openClipboard(owner) {
+		return nil, fmt.Errorf("클립보드를 열 수 없습니다.")
+	}
+	defer procCloseClipboard.Call()
+	var backup clipboardBackup
+	for format := uintptr(0); ; {
+		next, _, err := procEnumFormats.Call(format)
+		if next == 0 && err == syscall.Errno(0) {
+			return backup, nil
+		}
+		if next != 0 && next != cfOwnerDisplay && !(next >= 0x0200 && next <= 0x03ff) {
+			data, _, _ := procGetClipboardData.Call(next)
+			if data != 0 {
+				handle, _, _ := procDuplicateData.Call(data, next, gmemMoveable)
+				if handle != 0 {
+					backup = append(backup, clipboardEntry{next, handle})
+					format = next
+					continue
+				}
+			}
+		}
+		backup.free()
+		return nil, fmt.Errorf("기존 클립보드 내용을 백업하지 못했습니다.")
+	}
+}
+
+func (backup clipboardBackup) restore(owner uintptr) error {
+	if !openClipboard(owner) {
+		return fmt.Errorf("클립보드를 다시 열 수 없습니다.")
+	}
+	defer procCloseClipboard.Call()
+	if r, _, _ := procEmptyClipboard.Call(); r == 0 {
+		return fmt.Errorf("클립보드를 비울 수 없습니다.")
+	}
+	var err error
+	for i, entry := range backup {
+		if r, _, _ := procSetClipboardData.Call(entry.format, entry.handle); r != 0 {
+			backup[i].handle = 0
+		} else {
+			err = fmt.Errorf("기존 클립보드 내용을 모두 복원하지 못했습니다.")
+		}
+	}
+	return err
+}
+
+func (backup clipboardBackup) free() {
+	for _, entry := range backup {
+		if entry.handle == 0 {
+			continue
+		}
+		switch entry.format {
+		case cfBitmap, cfDSPBitmap, cfPalette:
+			procDeleteObject.Call(entry.handle)
+		case cfEnhMetafile, cfDSPEnhMetafile:
+			procDeleteEnhMetaFile.Call(entry.handle)
+		case cfMetafilePict, cfDSPMetafilePict:
+			if p, _, _ := procGlobalLock.Call(entry.handle); p != 0 {
+				type metafilePict struct {
+					mode, x, y int32
+					handle     uintptr
+				}
+				procDeleteMetaFile.Call((*metafilePict)(native(p)).handle)
+				procGlobalUnlock.Call(entry.handle)
+			}
+			procGlobalFree.Call(entry.handle)
+		default:
+			procGlobalFree.Call(entry.handle)
+		}
+	}
 }
 
 // validateCapture applies the same non-empty rule the manual translation
@@ -147,15 +269,7 @@ func clipboardSequence() uint32 {
 // "" when the clipboard is empty or unreadable. OpenClipboard is retried
 // while another process owns it.
 func readClipboardText() string {
-	var r uintptr
-	for i := 0; i < openAttempts; i++ {
-		r, _, _ = procOpenClipboard.Call(0)
-		if r != 0 {
-			break
-		}
-		time.Sleep(openRetry)
-	}
-	if r == 0 {
+	if !openClipboard(0) {
 		return ""
 	}
 	defer procCloseClipboard.Call()
@@ -187,9 +301,6 @@ func CopyText(text string) error {
 	return writeClipboardText(text)
 }
 
-// writeClipboardText replaces the clipboard text; empty means "leave the
-// clipboard alone", so the text the copy just produced survives when there
-// is nothing to restore.
 func writeClipboardText(text string) error {
 	if text == "" {
 		return nil

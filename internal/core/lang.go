@@ -1,5 +1,7 @@
 package core
 
+import "unicode"
+
 // Language holds the stable code and localized full names for a language.
 type Language struct {
 	Code   string // stable identifier used in settings and the UI
@@ -215,6 +217,9 @@ func Detect(text string) (Language, bool) {
 		thai, myanmar, khmer, tibetan, latin         int
 	)
 	for _, ch := range text {
+		if !unicode.IsLetter(ch) {
+			continue
+		}
 		switch {
 		case (ch >= 0xAC00 && ch <= 0xD7A3) || (ch >= 0x1100 && ch <= 0x11FF) || (ch >= 0x3130 && ch <= 0x318F):
 			hangul++
@@ -246,63 +251,43 @@ func Detect(text string) (Language, bool) {
 			khmer++
 		case ch >= 0x0F00 && ch <= 0x0FFF:
 			tibetan++
-		case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'):
+		case unicode.In(ch, unicode.Latin):
 			latin++
 		}
 	}
-	// Japanese text always carries kana next to kanji; Korean text is dominated
-	// by hangul syllables; Chinese text is han only.
-	if kana > 0 {
-		return ByCode("ja")
+	// CJK characters often carry more information per character than Latin.
+	// Count kana and Han together when comparing Japanese with other scripts.
+	eastAsian, eastAsianCount := "zh", han
+	if kana > 0 && kana+han > hangul {
+		eastAsian, eastAsianCount = "ja", kana+han
+	} else if hangul >= han {
+		eastAsian, eastAsianCount = "ko", hangul
 	}
-	if hangul > 0 && hangul >= han {
-		return ByCode("ko")
+	code, count := "", 0
+	if eastAsianCount > 0 && 5*eastAsianCount >= 2*latin {
+		code, count = eastAsian, eastAsianCount
 	}
-	if han > 0 && han > hangul {
-		return ByCode("zh")
+	// Devanagari covers both Hindi and Marathi; the more common Hindi stands in.
+	for _, script := range []struct {
+		code  string
+		count int
+	}{
+		{"ru", cyrillic}, {"ar", arabic}, {"he", hebrew}, {"th", thai},
+		{"hi", devanagari}, {"bn", bengali}, {"ta", tamil}, {"te", telugu},
+		{"gu", gujarati}, {"my", myanmar}, {"km", khmer}, {"bo", tibetan},
+	} {
+		if script.count > count && script.count >= latin {
+			code, count = script.code, script.count
+		}
 	}
-	// The remaining letters never resolve exclusively on their own: each
-	// branch must at least match the latin count so one quoted word in
-	// mostly-Latin text does not win the whole sample.
-	if cyrillic > 0 && cyrillic >= latin {
+	switch code {
+	case "ru":
 		return resolveCyrillic(text)
-	}
-	if arabic > 0 && arabic >= latin {
+	case "ar":
 		return resolveArabic(text)
+	default:
+		return ByCode(code)
 	}
-	if hebrew > 0 && hebrew >= latin {
-		return ByCode("he")
-	}
-	if thai > 0 && thai >= latin {
-		return ByCode("th")
-	}
-	// Devanagari covers both Hindi and Marathi; they share the script, so
-	// the more common Hindi stands in.
-	if devanagari > 0 && devanagari >= latin {
-		return ByCode("hi")
-	}
-	if bengali > 0 && bengali >= latin {
-		return ByCode("bn")
-	}
-	if tamil > 0 && tamil >= latin {
-		return ByCode("ta")
-	}
-	if telugu > 0 && telugu >= latin {
-		return ByCode("te")
-	}
-	if gujarati > 0 && gujarati >= latin {
-		return ByCode("gu")
-	}
-	if myanmar > 0 && myanmar >= latin {
-		return ByCode("my")
-	}
-	if khmer > 0 && khmer >= latin {
-		return ByCode("km")
-	}
-	if tibetan > 0 && tibetan >= latin {
-		return ByCode("bo")
-	}
-	return Language{}, false
 }
 
 // resolveCyrillic tells the Cyrillic-script members apart via their
