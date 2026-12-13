@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -316,6 +317,14 @@ func spawnEngine(
 	events chan<- EngineEvent,
 	tail *engineLogTail,
 ) (*exec.Cmd, chan childExit, error) {
+	endpoint := config.Endpoint()
+	listener, err := net.Listen("tcp4", net.JoinHostPort(endpoint.Host, strconv.Itoa(config.Port)))
+	if err != nil {
+		return nil, nil, fmt.Errorf("llama-server 포트 %d을(를) 사용할 수 없습니다: %w", config.Port, err)
+	}
+	if err := listener.Close(); err != nil {
+		return nil, nil, err
+	}
 	command := exec.Command(config.ServerPath, config.Args()...)
 	command.Stdin = nil
 	stdout, err := command.StdoutPipe()

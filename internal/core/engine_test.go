@@ -204,6 +204,26 @@ func TestSupervisorReportsAMissingBinary(t *testing.T) {
 	}
 }
 
+func TestSpawnEngineRejectsAnOccupiedPort(t *testing.T) {
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	config := testConfig("model.gguf")
+	config.ServerPath = filepath.Join(t.TempDir(), "missing-server.exe")
+	config.Port = listener.Addr().(*net.TCPAddr).Port
+	if _, _, err := spawnEngine(&config, "", nil, nil); err == nil || !strings.Contains(err.Error(), "포트") {
+		t.Fatalf("expected port failure before attempting to launch the missing executable, got %v", err)
+	}
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := spawnEngine(&config, "", nil, nil); err == nil || !strings.Contains(err.Error(), "missing-server.exe") {
+		t.Fatalf("expected launch attempt on free port, got %v", err)
+	}
+}
+
 func TestSupervisorShutdownWaitsForChild(t *testing.T) {
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
