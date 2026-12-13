@@ -366,18 +366,16 @@ func comboToAccelerator(combo core.HotkeyCombo) string {
 // stored manual selection.
 func (a *App) SwapLanguages() {
 	a.Mu.Lock()
-	kind := a.activeModelKindLocked()
-	sourceCode := a.settings.SourceLang
-	if a.SourceSelName == autoSourceLabel {
-		if lang, ok := core.Detect(a.SourceText); ok && core.ModelSupportsLanguage(kind, lang.Code) {
-			sourceCode = lang.Code
-		}
+	sourceCode, targetCode := a.settings.SourceLang, a.settings.TargetLang
+	if a.settings.AutoSource {
+		sourceCode, targetCode, _, _ = core.ResolveDirectionForModel(a.activeModelKindLocked(), a.SourceText, sourceCode, targetCode)
 		a.settings.AutoSource = false
 	}
-	a.settings.SourceLang, a.settings.TargetLang = a.settings.TargetLang, sourceCode
+	a.settings.SourceLang, a.settings.TargetLang = targetCode, sourceCode
 	a.reconcileLanguagesLocked()
 	a.Mu.Unlock()
-	a.SaveSettings()
+	go a.persistSettings()
+	a.Invalidate()
 }
 
 // captureSelection copies the selected text of the focused application into

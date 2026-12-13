@@ -100,6 +100,49 @@ func TestAutoSourceResolvesEachTranslationFromSelectedLanguages(t *testing.T) {
 	}
 }
 
+func TestSwapLanguagesReversesAutoTranslation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"안녕하세요\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+
+	a := workspaceApp()
+	a.paths = core.AppPathsFromRoot(t.TempDir())
+	a.settings.AutoSource = true
+	a.settings.TargetLang = "ja"
+	a.SourceSelName, a.TargetSelName = autoSourceLabel, languageName("ja")
+	a.settings.Server.Port = server.Listener.Addr().(*net.TCPAddr).Port
+	a.SourceText = "こんにちは"
+	completed := make(chan struct{}, 1)
+	a.invalidate = func() {
+		a.Mu.Lock()
+		defer a.Mu.Unlock()
+		if !a.Streaming && a.OutputText == "안녕하세요" {
+			select {
+			case completed <- struct{}{}:
+			default:
+			}
+		}
+	}
+	defer a.CancelTranslate()
+	a.StartTranslate()
+	select {
+	case <-completed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("translation did not complete")
+	}
+
+	a.SwapLanguages()
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	if a.settings.AutoSource || a.settings.SourceLang != "ko" || a.settings.TargetLang != "ja" ||
+		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("ja") {
+		t.Fatalf("swap should select manual ko → ja, got %s → %s (auto=%t)",
+			a.settings.SourceLang, a.settings.TargetLang, a.settings.AutoSource)
+	}
+}
+
 func TestCapturedTextReplacesStreamingTranslation(t *testing.T) {
 	const oldSource = "The first selection."
 	const newSource = "The second selection."
