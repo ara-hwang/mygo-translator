@@ -98,6 +98,23 @@ func TestDetectMixedLatinKeepsScriptLanguages(t *testing.T) {
 	}
 }
 
+func TestDetectDoesNotLetMinorityScriptOverrideSource(t *testing.T) {
+	for _, text := range []string{
+		"Please translate this English sentence for our catalog. The label contains の as a product symbol.",
+		"Le café propose des pâtisseries et du thé dans notre boutique 京都.",
+	} {
+		if lang, ok := Detect(text); ok {
+			t.Fatalf("Detect(%q) = %v; dominant Latin should stay undetected", text, lang)
+		}
+	}
+	if lang, ok := Detect("안녕하세요 친구 여러분 の"); !ok || lang.Code != "ko" {
+		t.Fatalf("minority kana overrode Korean: %v, %v", lang, ok)
+	}
+	if src, tgt, _, swapped := ResolveDirectionForModel(ModelKindHyMT2, "The label includes の for its logo.", "en", "ja"); src != "en" || tgt != "ja" || swapped {
+		t.Fatalf("ResolveDirectionForModel = %s → %s, swapped=%t", src, tgt, swapped)
+	}
+}
+
 func TestResolveDirection(t *testing.T) {
 	cases := []struct {
 		name             string
