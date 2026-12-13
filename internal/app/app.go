@@ -188,7 +188,7 @@ func (a *App) syncLanguageSelects() {
 		a.settings.AutoSource = false
 		a.settings.SourceLang = source
 	}
-	if target != "" && target != a.settings.SourceLang && core.ModelSupportsLanguage(kind, target) {
+	if target != "" && (a.settings.AutoSource || target != a.settings.SourceLang) && core.ModelSupportsLanguage(kind, target) {
 		a.settings.TargetLang = target
 	}
 	a.reconcileLanguagesLocked()
@@ -199,7 +199,12 @@ func (a *App) syncLanguageSelects() {
 // reconcileLanguagesLocked ensures the stored and displayed languages are
 // valid for the active model, returning true if either stored code changed.
 func (a *App) reconcileLanguagesLocked() bool {
-	src, tgt, changed := core.ClampLanguagesForModel(a.activeModelKindLocked(), a.settings.SourceLang, a.settings.TargetLang)
+	kind := a.activeModelKindLocked()
+	source, target := a.settings.SourceLang, a.settings.TargetLang
+	src, tgt, _ := core.ClampLanguagesForModel(kind, source, target)
+	if a.settings.AutoSource && src == target {
+		src, tgt = tgt, src
+	}
 	a.settings.SourceLang = src
 	a.settings.TargetLang = tgt
 	if a.settings.AutoSource {
@@ -208,7 +213,7 @@ func (a *App) reconcileLanguagesLocked() bool {
 		a.SourceSelName = languageName(src)
 	}
 	a.TargetSelName = languageName(tgt)
-	return changed
+	return src != source || tgt != target
 }
 
 // languageCodeByName resolves a select label back to a stable code.

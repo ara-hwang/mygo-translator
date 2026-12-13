@@ -100,6 +100,53 @@ func TestAutoSourceResolvesEachTranslationFromSelectedLanguages(t *testing.T) {
 	}
 }
 
+func TestAutoSourceAllowsTargetMatchingFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+
+	a := workspaceApp()
+	a.paths = core.AppPathsFromRoot(t.TempDir())
+	a.settings.Server.Port = server.Listener.Addr().(*net.TCPAddr).Port
+	a.SourceText = "今天天气真好"
+	a.SourceSelName = autoSourceLabel
+	a.syncLanguageSelects()
+	waitForSavedLanguageSelection(t, a, true, "en")
+	completed := make(chan struct{}, 1)
+	a.invalidate = func() {
+		a.Mu.Lock()
+		defer a.Mu.Unlock()
+		if !a.Streaming && a.OutputText == "Hello" {
+			select {
+			case completed <- struct{}{}:
+			default:
+			}
+		}
+	}
+	defer a.CancelTranslate()
+	a.StartTranslate()
+	select {
+	case <-completed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("translation did not complete")
+	}
+
+	a.TargetSelName = languageName("ko")
+	a.syncLanguageSelects()
+	a.Mu.Lock()
+	settings, targetName := a.settings, a.TargetSelName
+	a.Mu.Unlock()
+	waitForSavedLanguageSelection(t, a, settings.AutoSource, settings.TargetLang)
+	if !settings.AutoSource || settings.TargetLang != "ko" || targetName != languageName("ko") {
+		t.Fatalf("target should remain ko in Auto mode, got %s (auto=%t)", settings.TargetLang, settings.AutoSource)
+	}
+	if settings.SourceLang == settings.TargetLang {
+		t.Fatal("fallback must differ from the target")
+	}
+}
+
 func TestSwapLanguagesReversesAutoTranslation(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -135,11 +182,32 @@ func TestSwapLanguagesReversesAutoTranslation(t *testing.T) {
 
 	a.SwapLanguages()
 	a.Mu.Lock()
-	defer a.Mu.Unlock()
-	if a.settings.AutoSource || a.settings.SourceLang != "ko" || a.settings.TargetLang != "ja" ||
-		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("ja") {
+	settings, sourceName, targetName := a.settings, a.SourceSelName, a.TargetSelName
+	a.Mu.Unlock()
+	waitForSavedLanguageSelection(t, a, settings.AutoSource, settings.TargetLang)
+	if settings.AutoSource || settings.SourceLang != "ko" || settings.TargetLang != "ja" ||
+		sourceName != languageName("ko") || targetName != languageName("ja") {
 		t.Fatalf("swap should select manual ko → ja, got %s → %s (auto=%t)",
-			a.settings.SourceLang, a.settings.TargetLang, a.settings.AutoSource)
+			settings.SourceLang, settings.TargetLang, settings.AutoSource)
+	}
+}
+
+func waitForSavedLanguageSelection(t *testing.T, a *App, auto bool, target string) {
+	t.Helper()
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		settings, notice := core.LoadOrDefault(a.paths.SettingsFile())
+		if notice == "" && settings.AutoSource == auto && settings.TargetLang == target {
+			return
+		}
+		select {
+		case <-tick.C:
+		case <-timer.C:
+			t.Fatalf("settings did not save target %s (auto=%t)", target, auto)
+		}
 	}
 }
 
