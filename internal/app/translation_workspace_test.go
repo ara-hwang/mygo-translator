@@ -67,6 +67,7 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	}
 
 	a.settings.SourceLang, a.settings.TargetLang = "el", "mn-Cyrl"
+	a.settings.AutoSource = false
 	a.SourceSelName, a.TargetSelName = languageName("el"), languageName("mn-Cyrl")
 	a.settings.Server.ModelPath = &hyMT2
 	if !a.reconcileLanguagesLocked() {

@@ -87,8 +87,8 @@ func (a *App) historyView(c *ui.Context) {
 					ui.Text(c, entry.CreatedAt.Local().Format("2006-01-02 15:04")+" · "+languageName(entry.SourceLang)+" → "+languageName(entry.TargetLang)).FontSize(12)
 					ui.Text(c, entry.Source)
 					ui.Text(c, entry.Translation)
-				if !a.isStreaming() && ui.Button(c, "번역 화면에서 열기").Clicked() {
-					a.openHistoryEntry(entry)
+					if !a.isStreaming() && ui.Button(c, "번역 화면에서 열기").Clicked() {
+						a.openHistoryEntry(entry)
 					}
 				})
 			}
