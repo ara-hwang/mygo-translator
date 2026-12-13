@@ -49,6 +49,7 @@ func writeTestModelFile(t *testing.T, dir, name string) string {
 
 func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	a := workspaceApp()
+	a.settings.AutoSource = true
 	dir := t.TempDir()
 	hyMT2 := writeTestModelFile(t, dir, "Hy-MT2-1.8B-Q4_K_M.gguf")
 	a.settings.Server.ModelPath = &hyMT2
@@ -74,6 +75,25 @@ func TestWorkspaceLanguagePickersFilterByActiveModel(t *testing.T) {
 	if a.settings.SourceLang != "ko" || a.settings.TargetLang != "en" ||
 		a.SourceSelName != languageName("ko") || a.TargetSelName != languageName("en") {
 		t.Fatalf("clamped state = (%q/%q, %q/%q)", a.settings.SourceLang, a.settings.TargetLang, a.SourceSelName, a.TargetSelName)
+	}
+}
+
+func TestTargetPickerExcludesManualSourceOnly(t *testing.T) {
+	a := workspaceApp()
+	a.settings.SourceLang = "ja"
+	a.settings.AutoSource = false
+	if got := a.targetLanguageNames(); len(got) != len(core.Languages)-1 {
+		t.Fatalf("manual target options = %d", len(got))
+	} else {
+		for _, name := range got {
+			if name == languageName("ja") {
+				t.Fatal("manual source was offered as a target")
+			}
+		}
+	}
+	a.settings.AutoSource = true
+	if got := a.targetLanguageNames(); len(got) != len(core.Languages) {
+		t.Fatalf("automatic target options = %d", len(got))
 	}
 }
 
