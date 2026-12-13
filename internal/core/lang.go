@@ -256,10 +256,9 @@ func Detect(text string) (Language, bool) {
 		}
 	}
 	// CJK characters often carry more information per character than Latin.
-	// Preserve mixed CJK text with embedded Latin words, but require real
-	// script coverage and enough kana relative to Han before preferring Japanese.
+	// Count kana and Han together when comparing Japanese with other scripts.
 	eastAsian, eastAsianCount := "zh", han
-	if kana > 0 && 5*kana >= han && kana+han > hangul {
+	if kana > 0 && kana+han > hangul {
 		eastAsian, eastAsianCount = "ja", kana+han
 	} else if hangul >= han {
 		eastAsian, eastAsianCount = "ko", hangul

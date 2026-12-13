@@ -115,6 +115,14 @@ func TestDetectDoesNotLetMinorityScriptOverrideSource(t *testing.T) {
 	}
 }
 
+func TestResolveDirectionKeepsChineseTargetForKanjiHeavyJapanese(t *testing.T) {
+	const title = "全国高等学校野球選手権大会の歴史"
+	src, tgt, detected, swapped := ResolveDirectionForModel(ModelKindHyMT2, title, "en", "zh")
+	if src != "ja" || tgt != "zh" || !detected || swapped {
+		t.Fatalf("ResolveDirectionForModel(%q) = %s → %s, detected=%t, swapped=%t; want ja → zh, detected and not swapped", title, src, tgt, detected, swapped)
+	}
+}
+
 func TestResolveDirection(t *testing.T) {
 	cases := []struct {
 		name             string
