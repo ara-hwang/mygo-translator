@@ -40,7 +40,7 @@ func TestDownloadValidatesResumeAndFinalSize(t *testing.T) {
 			if err := os.WriteFile(part, []byte("abc"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			a := &App{DownloadID: option.ID}
+			a := &App{DownloadID: option.ID, settings: core.DefaultSettings(), paths: core.AppPathsFromRoot(t.TempDir())}
 			a.runDownload(context.Background(), option, server.URL, dest, part, false)
 			got, err := os.ReadFile(dest)
 			if tc.want == "" {
