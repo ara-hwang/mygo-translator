@@ -100,6 +100,23 @@ func TestStoppedEngineIgnoresMissingConfiguredModelPath(t *testing.T) {
 	}
 }
 
+func TestOpenHistoryReconcilesLanguagesWithCurrentModel(t *testing.T) {
+	a := workspaceApp()
+	hyMT2 := writeTestModelFile(t, t.TempDir(), "Hy-MT2-1.8B-Q4_K_M.gguf")
+	a.settings.Server.ModelPath = &hyMT2
+	entry := core.HistoryEntry{SourceLang: "en", TargetLang: "el", Source: "Hello", Translation: "Γεια"}
+	a.openHistoryEntry(entry)
+	if a.Tab != tabTranslate || a.SourceText != entry.Source || a.settings.SourceLang != "en" ||
+		a.settings.TargetLang != "ko" || a.TargetSelName != languageName("ko") || a.OutputText != "" {
+		t.Fatalf("reopened entry: %s → %s, target label=%q, output=%q", a.settings.SourceLang, a.settings.TargetLang, a.TargetSelName, a.OutputText)
+	}
+	entry.TargetLang, entry.Translation = "ko", "안녕하세요"
+	a.openHistoryEntry(entry)
+	if a.OutputText != entry.Translation {
+		t.Fatalf("supported translation was not restored: %q", a.OutputText)
+	}
+}
+
 func TestRunningEngineKeepsLanguageFilterWhenNewModelDownloaded(t *testing.T) {
 	a := workspaceApp()
 	a.settings.Server.ModelPath = nil

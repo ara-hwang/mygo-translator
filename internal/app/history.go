@@ -40,6 +40,22 @@ func (a *App) pruneHistoryLocked() {
 	}
 }
 
+func (a *App) openHistoryEntry(entry core.HistoryEntry) {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	a.SourceText, a.OutputText = entry.Source, entry.Translation
+	a.OutputStats, a.ExplainFor = "", ""
+	a.ExplainNotes = nil
+	a.settings.SourceLang, a.settings.TargetLang = entry.SourceLang, entry.TargetLang
+	a.settings.AutoSource = false
+	a.reconcileLanguagesLocked()
+	if a.settings.TargetLang != entry.TargetLang {
+		a.OutputText = ""
+		a.Notice = "현재 모델이 기록의 대상 언어를 지원하지 않습니다."
+	}
+	a.Tab = tabTranslate
+}
+
 func (a *App) historyView(c *ui.Context) {
 	a.Mu.Lock()
 	a.pruneHistoryLocked()
@@ -71,16 +87,8 @@ func (a *App) historyView(c *ui.Context) {
 					ui.Text(c, entry.CreatedAt.Local().Format("2006-01-02 15:04")+" · "+languageName(entry.SourceLang)+" → "+languageName(entry.TargetLang)).FontSize(12)
 					ui.Text(c, entry.Source)
 					ui.Text(c, entry.Translation)
-					if !a.isStreaming() && ui.Button(c, "번역 화면에서 열기").Clicked() {
-						a.Mu.Lock()
-						a.SourceText, a.OutputText = entry.Source, entry.Translation
-						a.OutputStats = ""
-						a.ExplainNotes = nil
-						a.settings.SourceLang, a.settings.TargetLang = entry.SourceLang, entry.TargetLang
-						a.settings.AutoSource = false
-						a.SourceSelName, a.TargetSelName = languageName(entry.SourceLang), languageName(entry.TargetLang)
-						a.Tab = tabTranslate
-						a.Mu.Unlock()
+				if !a.isStreaming() && ui.Button(c, "번역 화면에서 열기").Clicked() {
+					a.openHistoryEntry(entry)
 					}
 				})
 			}
