@@ -213,14 +213,19 @@ func fetchWebRelease(ctx context.Context, client *http.Client, repo string) (App
 	return release, nil
 }
 
-func PrepareAppUpdate(ctx context.Context, release AppRelease, exe string, installed bool, progress func(int64, int64)) (string, func(), error) {
+type PreparedAppUpdate struct {
+	Path   string
+	SHA256 [sha256.Size]byte
+}
+
+func PrepareAppUpdate(ctx context.Context, release AppRelease, exe string, installed bool, progress func(int64, int64)) (PreparedAppUpdate, func(), error) {
 	asset, err := release.Asset(installed)
 	if err != nil {
-		return "", nil, err
+		return PreparedAppUpdate{}, nil, err
 	}
 	dir, err := os.MkdirTemp("", "mygo-update-")
 	if err != nil {
-		return "", nil, err
+		return PreparedAppUpdate{}, nil, err
 	}
 	cleanup := func() { os.RemoveAll(dir) }
 	keep := false
@@ -232,7 +237,7 @@ func PrepareAppUpdate(ctx context.Context, release AppRelease, exe string, insta
 	file := filepath.Join(dir, asset.name)
 	out, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return "", nil, err
+		return PreparedAppUpdate{}, nil, err
 	}
 	client := &http.Client{
 		Timeout: 10 * time.Minute,
@@ -246,25 +251,25 @@ func PrepareAppUpdate(ctx context.Context, release AppRelease, exe string, insta
 		},
 	}
 	link := updateGitHub + "/releases/download/" + url.PathEscape(release.Tag) + "/" + url.PathEscape(asset.name)
-	err = downloadUpdate(ctx, client, link, asset, out, progress)
+	checksum, err := downloadUpdate(ctx, client, link, asset, out, progress)
 	if err := errors.Join(err, out.Close()); err != nil {
-		return "", nil, err
+		return PreparedAppUpdate{}, nil, err
 	}
 	if installed {
 		keep = true
-		return file, cleanup, nil
+		return PreparedAppUpdate{Path: file, SHA256: checksum}, cleanup, nil
 	}
 	staged, err := stagePortableUpdate(file, exe)
 	if err != nil {
-		return "", nil, err
+		return PreparedAppUpdate{}, nil, err
 	}
-	return staged, func() { os.Remove(staged) }, nil
+	return PreparedAppUpdate{Path: staged}, func() { os.Remove(staged) }, nil
 }
 
-func downloadUpdate(ctx context.Context, client *http.Client, link string, asset UpdateAsset, dest io.Writer, progress func(int64, int64)) error {
+func downloadUpdate(ctx context.Context, client *http.Client, link string, asset UpdateAsset, dest io.Writer, progress func(int64, int64)) (checksum [sha256.Size]byte, err error) {
 	resp, err := updateGET(ctx, client, link)
 	if err != nil {
-		return err
+		return checksum, err
 	}
 	defer resp.Body.Close()
 	total := asset.size
@@ -272,7 +277,7 @@ func downloadUpdate(ctx context.Context, client *http.Client, link string, asset
 		total = resp.ContentLength
 	}
 	if total > maxUpdateSize {
-		return errors.New("update download is too large")
+		return checksum, errors.New("update download is too large")
 	}
 	hash := sha256.New()
 	out := io.MultiWriter(dest, hash)
@@ -284,7 +289,7 @@ func downloadUpdate(ctx context.Context, client *http.Client, link string, asset
 		n, readErr := body.Read(buf)
 		if n > 0 {
 			if _, err := out.Write(buf[:n]); err != nil {
-				return err
+				return checksum, err
 			}
 			done += int64(n)
 			progress(done, total)
@@ -293,16 +298,17 @@ func downloadUpdate(ctx context.Context, client *http.Client, link string, asset
 			break
 		}
 		if readErr != nil {
-			return readErr
+			return checksum, readErr
 		}
 	}
 	if done == 0 || done > maxUpdateSize || (total > 0 && total != done) {
-		return errors.New("invalid update download size")
+		return checksum, errors.New("invalid update download size")
 	}
-	if asset.digest != "" && asset.digest != "sha256:"+hex.EncodeToString(hash.Sum(nil)) {
-		return errors.New("update checksum mismatch")
+	hash.Sum(checksum[:0])
+	if asset.digest != "" && asset.digest != "sha256:"+hex.EncodeToString(checksum[:]) {
+		return checksum, errors.New("update checksum mismatch")
 	}
-	return nil
+	return checksum, nil
 }
 
 func stagePortableUpdate(archive, target string) (string, error) {

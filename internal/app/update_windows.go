@@ -26,7 +26,7 @@ func startAppUpdate(ctx context.Context, release core.AppRelease, progress func(
 		return err
 	}
 	installed := winapi.IsInstalledApp(exe)
-	file, cleanup, err := core.PrepareAppUpdate(ctx, release, exe, installed, progress)
+	update, cleanup, err := core.PrepareAppUpdate(ctx, release, exe, installed, progress)
 	if err != nil {
 		return err
 	}
@@ -35,9 +35,9 @@ func startAppUpdate(ctx context.Context, release core.AppRelease, progress func(
 		return err
 	}
 	if installed {
-		err = winapi.RunUpdateInstaller(file, filepath.Dir(exe))
+		err = winapi.RunUpdateInstaller(update.Path, filepath.Dir(exe), update.SHA256)
 	} else {
-		err = startPortableUpdate(exe, file)
+		err = startPortableUpdate(exe, update.Path)
 	}
 	if err != nil {
 		cleanup()

@@ -93,13 +93,14 @@ func TestDownloadUpdateValidatesAsset(t *testing.T) {
 		valid bool
 	}{
 		{"valid", UpdateAsset{size: int64(len(payload)), digest: digest}, true},
+		{"without GitHub digest", UpdateAsset{}, true},
 		{"wrong size", UpdateAsset{size: 1, digest: digest}, false},
 		{"wrong checksum", UpdateAsset{digest: "sha256:bad"}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var out bytes.Buffer
 			var done, total int64
-			err := downloadUpdate(t.Context(), s.Client(), s.URL, test.asset, &out, func(n, size int64) {
+			checksum, err := downloadUpdate(t.Context(), s.Client(), s.URL, test.asset, &out, func(n, size int64) {
 				done, total = n, size
 			})
 			if (err == nil) != test.valid {
@@ -107,6 +108,9 @@ func TestDownloadUpdateValidatesAsset(t *testing.T) {
 			}
 			if test.valid && (out.String() != payload || done != int64(len(payload)) || total != done) {
 				t.Fatalf("download = %q, %d/%d", out.String(), done, total)
+			}
+			if test.valid && checksum != sha256.Sum256([]byte(payload)) {
+				t.Fatalf("download checksum = %x", checksum)
 			}
 		})
 	}
