@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -388,6 +389,29 @@ func PartPath(destination string) string {
 		name = "model.gguf"
 	}
 	return filepath.Join(filepath.Dir(destination), name+".part")
+}
+
+// ValidModelContentRange checks that a resumed response covers the exact remaining bytes.
+func ValidModelContentRange(header string, offset, expectedSize, contentLength int64) bool {
+	span, ok := strings.CutPrefix(header, "bytes ")
+	if !ok {
+		return false
+	}
+	bounds, totalText, ok := strings.Cut(span, "/")
+	if !ok {
+		return false
+	}
+	startText, endText, ok := strings.Cut(bounds, "-")
+	if !ok {
+		return false
+	}
+	start, startErr := strconv.ParseInt(startText, 10, 64)
+	end, endErr := strconv.ParseInt(endText, 10, 64)
+	total, totalErr := strconv.ParseInt(totalText, 10, 64)
+	return startErr == nil && endErr == nil && totalErr == nil &&
+		start == offset && start >= 0 && total > start && end == total-1 &&
+		(expectedSize <= 0 || total == expectedSize) &&
+		(contentLength < 0 || contentLength == total-start)
 }
 
 // CurlArgs builds the arguments for the bundled `curl.exe` downloader.
