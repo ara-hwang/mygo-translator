@@ -418,13 +418,13 @@ func (a *App) window() *mygo.Window {
 	return a.win
 }
 
-type relaunchWindow interface {
+type activatableWindow interface {
 	Show()
 	Restore()
 	Focus()
 }
 
-func activateRelaunchedWindow(win relaunchWindow) {
+func activateWindow(win activatableWindow) {
 	win.Show()
 	win.Restore()
 	win.Focus()
@@ -452,7 +452,7 @@ func Run() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 	mygo.App.OnSecondInstance(func(args []string, cwd string) {
 		if win := a.window(); win != nil {
-			activateRelaunchedWindow(win)
+			activateWindow(win)
 		}
 	})
 	mygo.App.OnWindowAllClosed(func() {
@@ -503,20 +503,22 @@ func Run() {
 				win.Hide()
 			}
 		})
-		if _, err := mygo.NewTray(mygo.TrayOptions{
+		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    trayIconPNG,
 			ToolTip: "mygo-translator",
 			Menu: mygo.NewMenu([]*mygo.MenuItem{
 				{Label: "열기", Click: func(*mygo.MenuItem, *mygo.Window) {
-					win.Show()
-					win.Focus()
+					activateWindow(win)
 				}},
 				mygo.Separator(),
 				{Role: mygo.RoleQuit},
 			}),
-		}); err != nil {
+		})
+		if err != nil {
 			// Without a tray the desktop app behaves like a normal one.
 			mygo.App.OnWindowAllClosed(func() {})
+		} else {
+			tray.OnClick(func() { activateWindow(win) })
 		}
 		a.applyHotkey()
 		if a.settings.Server.AutoStart && !a.needsSetup() {
