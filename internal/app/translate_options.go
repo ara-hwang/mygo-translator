@@ -152,26 +152,3 @@ func (a *App) situationControl(c *ui.Context) {
 		})
 	})
 }
-
-var promptFeatureNames = map[core.PromptFeature]string{
-	core.PromptContext:    "상황",
-	core.PromptDelimiters: "구분자 보존",
-	core.PromptGlossary:   "용어집",
-	core.PromptStyle:      "말투",
-}
-
-// promptFeatureStatus says which options the active one displaces, since the
-// official prompts take only one of them.
-func (a *App) promptFeatureStatus() string {
-	a.Mu.Lock()
-	active, ignored := core.ResolvePromptFeatures(a.settings.Prompt, a.PromptSituation)
-	a.Mu.Unlock()
-	if len(ignored) == 0 {
-		return ""
-	}
-	names := make([]string, len(ignored))
-	for i, feature := range ignored {
-		names[i] = promptFeatureNames[feature]
-	}
-	return promptFeatureNames[active] + " 적용 중 · " + strings.Join(names, "·") + " 미적용"
-}

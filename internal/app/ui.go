@@ -195,10 +195,8 @@ func (a *App) translateView(c *ui.Context) {
 	streaming := a.isStreaming()
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "번역").FontSize(18).Bold()
 			if model := a.selectedModelShort(); model != "" {
-				label := fmt.Sprintf("%s · %s", strings.TrimSuffix(model, filepath.Ext(model)), a.activeModelKind().LanguageSummary())
-				ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
+				ui.Text(c, strings.TrimSuffix(model, filepath.Ext(model))).FontSize(11).TextColor(theme.TextMuted)
 			}
 			ui.Box(c).Grow(1)
 			ui.Text(c, "글자 크기").FontSize(11).TextColor(theme.TextMuted)
@@ -254,9 +252,6 @@ func (a *App) translateView(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if status := a.promptFeatureStatus(); status != "" {
-				ui.Text(c, status).FontSize(11).TextColor(theme.Warning)
-			}
 			ui.Box(c).Grow(1)
 			if stats := a.statsText(); stats != "" {
 				ui.Text(c, stats).FontSize(11).TextColor(theme.TextMuted)

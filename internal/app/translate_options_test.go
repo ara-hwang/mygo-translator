@@ -65,20 +65,6 @@ func TestStyleSelectKeepsUnsavedStyleDraft(t *testing.T) {
 	}
 }
 
-func TestPromptFeatureStatusNamesDisplacedOptions(t *testing.T) {
-	a := workspaceApp()
-	a.settings.Prompt = core.PromptSettings{Style: "격식체", UseGlossary: true, Glossary: "API=>인터페이스"}
-	tt := ui.NewTester(a.view, 920, 640)
-	if !tt.HasText("용어집 적용 중 · 말투 미적용") {
-		t.Fatal("displaced style is not shown")
-	}
-	a.PromptSituation = "고객 안내"
-	tt.Frame()
-	if !tt.HasText("상황 적용 중 · 용어집·말투 미적용") {
-		t.Fatal("options displaced by the situation are not shown")
-	}
-}
-
 func TestSituationReachesPromptAndClearsForCapturedText(t *testing.T) {
 	bodies := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
