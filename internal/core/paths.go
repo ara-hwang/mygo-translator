@@ -154,6 +154,10 @@ func (p AppPaths) SettingsFile() string {
 // ModelsDir is the folder holding .gguf models.
 func (p AppPaths) ModelsDir() string { return filepath.Join(p.root, "models") }
 
+// OCRModelsDir holds the text recognition models. It is a subfolder so that
+// ScanGGUF never offers them as translation models.
+func (p AppPaths) OCRModelsDir() string { return filepath.Join(p.ModelsDir(), "ocr") }
+
 // RuntimeDir is where a llama-server binary can be placed.
 func (p AppPaths) RuntimeDir() string { return filepath.Join(p.root, "runtime") }
 
@@ -163,6 +167,11 @@ func (p AppPaths) LogsDir() string { return filepath.Join(p.root, "logs") }
 // EngineLog is the log file of the managed llama.cpp server.
 func (p AppPaths) EngineLog() string {
 	return filepath.Join(p.LogsDir(), "llama-server.log")
+}
+
+// OCRLog is the log file of the text recognition server.
+func (p AppPaths) OCRLog() string {
+	return filepath.Join(p.LogsDir(), "ocr-server.log")
 }
 
 // AppLog is the log file of the application itself.

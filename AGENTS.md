@@ -32,13 +32,15 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist\mygo-translator.exe . 
   - `engine.go` — llama-server 탐색·실행 인자·프로세스 감독. `engine_log.go` — 최근 로그 버퍼·오류 요약. `engine_windows.go` / `engine_other.go` — 빌드 태그 분기
   - `settings.go` — 설정 검증·원자적 저장. `server_limits.go` — 설정 보정·편집 폼의 공통 서버 숫자 범위(보정/거부 정책은 각 호출부 유지). `paths.go` — 설치/포터블 경로 해석. 하드코딩 경로 금지, 둘을 경유.
   - `models.go` — Tencent 공식 GGUF 카탈로그·다운로드
+  - `ocr.go` / `ocr_models.go` / `ocr_server.go` — 이미지 글자 인식 요청·결과 정리, 모델 파일 정의(`models\ocr\`), 번역 엔진과 분리된 llama-server의 시작·유휴 종료
   - `lang.go`, `glossary.go`, `normalize.go` — 언어표·용어집 파서·출력 정규화
 - `internal/app` — mygo UI(`app.Run`). 화면은 표시와 이벤트만 담당하고 판단 로직은 코어에 둔다.
   - `app.go` — 앱 상태·전역 단축키·창·트레이/자동 실행 연결
   - `translation.go` / `download.go` / `engine.go` — 번역·모델 다운로드·엔진과 UI 상태 연결
   - `ui.go` — 번역/모델/설정 탭 화면
+  - `image_input.go` / `ocr.go` — 이미지 입력(붙여넣기·끌어놓기·열기)·보정, 글자 인식과 UI 상태 연결. 이미지는 메모리에만 두고 파일·로그·히스토리에 남기지 않는다.
   - `assets.go` — `assets/` 아이콘 PNG embed(`internal/app/assets`)
-- `internal/winapi` — mygo가 감싸지 않는 Win32 조각(선택 텍스트 복사 합성, 클립보드). 빌드 태그 `windows`만.
+- `internal/winapi` — mygo가 감싸지 않는 Win32·WinRT 조각(선택 텍스트 복사 합성, 클립보드, `ocr_windows.go`의 Windows 내장 OCR). 빌드 태그 `windows`만.
 
 ## 데이터 공유
 
@@ -70,4 +72,4 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o dist\mygo-translator.exe . 
 - 커밋 메시지: Conventional Commits + 한국어 개조식. 예: `fix: 빈 원문 확인 제거`. 서명 트레일러 없음.
 - 문서(README 등)는 한국어. 코드 주석·doc comment는 영어.
 - 생성 파라미터 기본값(temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, max_tokens 4096)은 Tencent 권장값이다. 임의 변경 금지.
-- 모델 카탈로그는 Tencent 공식 저장소 파일만 추가하고, 파일명·크기는 Hugging Face API로 확인한 값을 쓴다.
+- 모델 카탈로그와 글자 인식 모델은 모델 제작사 또는 ggml-org의 공식 저장소 파일만 추가하고, 파일명·크기는 Hugging Face API로 확인한 값을 쓴다.

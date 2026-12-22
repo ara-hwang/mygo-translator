@@ -297,6 +297,7 @@ type Settings struct {
 	Prompt       PromptSettings     `json:"prompt"`
 	Desktop      DesktopSettings    `json:"desktop"`
 	Hotkey       HotkeySettings     `json:"hotkey"`
+	OCR          OCRSettings        `json:"ocr"`
 	// TextSize is the text size in pixels shared by the editors. Its JSON
 	// form is lenient: malformed values become the default.
 	TextSize FlexInt `json:"text_size"`
@@ -342,6 +343,7 @@ func DefaultSettings() Settings {
 		Prompt:       PromptSettings{}, // zero value of Language is PromptAuto
 		Desktop:      DesktopSettings{},
 		Hotkey:       DefaultHotkeySettings(),
+		OCR:          OCRSettings{Engine: OCRWindows},
 		History:      HistorySettings{RetentionDays: 7},
 		TextSize:     FlexInt(TextSizeDefault),
 	}
@@ -430,6 +432,9 @@ func (s Settings) Sanitized() Settings {
 	san.Prompt.Language = s.Prompt.Language
 	san.Prompt.Explain = s.Prompt.Explain
 	san.Desktop = s.Desktop
+	if s.OCR.Engine == OCRLocal {
+		san.OCR.Engine = OCRLocal
+	}
 	san.History = s.History.Sanitized()
 	return san
 }

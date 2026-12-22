@@ -224,12 +224,25 @@ func TranslateStream(
 	prompt string,
 	onDelta func(string),
 ) (*TranslationResult, error) {
+	return streamChat(ctx, endpoint, model, params, prompt, onDelta)
+}
+
+// streamChat sends one user message and streams the answer. content is a
+// plain string, or OpenAI-style content parts for an image request.
+func streamChat(
+	ctx context.Context,
+	endpoint Endpoint,
+	model string,
+	params GenerationParams,
+	content any,
+	onDelta func(string),
+) (*TranslationResult, error) {
 	started := time.Now()
 	result := &TranslationResult{}
 
 	body := map[string]any{
 		"model":          model,
-		"messages":       []map[string]string{{"role": "user", "content": prompt}},
+		"messages":       []map[string]any{{"role": "user", "content": content}},
 		"temperature":    params.Temperature,
 		"top_p":          params.TopP,
 		"top_k":          params.TopK,

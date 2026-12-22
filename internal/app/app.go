@@ -89,10 +89,12 @@ type App struct {
 	RuntimeError       string
 	appUpdate          appUpdateState
 	Notice             string
+	imageInput         imageInput
 	SourceSelName      string
 	TargetSelName      string
 	AppearanceSel      int
 	PromptLanguageSel  string
+	OCREngineSel       int
 	HotkeyRecording    bool
 
 	winMu      sync.Mutex
@@ -100,6 +102,7 @@ type App struct {
 	invalidate func()
 
 	supervisor       *core.Supervisor
+	ocrServer        *core.OCRServer
 	hotkeyReq        string
 	stopDoubleTap    func()
 	cancelMu         sync.Mutex
@@ -478,9 +481,13 @@ func Run() {
 		a.CancelRuntimeDownload()
 		a.CancelDownload()
 		a.unregisterHotkeys()
+		a.cancelOCR()
+		a.ocrServer.Shutdown()
 		supervisor.Shutdown()
 	})
 	a.supervisor = supervisor
+	a.ocrServer = core.NewOCRServer(a.paths.OCRLog(), core.OCRIdleTimeout)
+	defer a.ocrServer.Shutdown()
 	go a.pumpEvents()
 
 	mygo.App.WhenReady(func() {

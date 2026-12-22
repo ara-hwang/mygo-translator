@@ -15,10 +15,19 @@ func (a *App) StartTranslate() {
 }
 
 func (a *App) startTranslate(captured *string) {
+	a.translate(captured, false)
+}
+
+// translate runs the source editor's text, or replaces it with captured
+// first. fromImage keeps the image that captured was read from on screen.
+func (a *App) translate(captured *string, fromImage bool) {
 	a.Mu.Lock()
-	if captured == nil && a.Streaming && !a.Explaining {
+	if captured == nil && ((a.Streaming && !a.Explaining) || a.imageInput.reading()) {
 		a.Mu.Unlock()
 		return
+	}
+	if captured != nil && !fromImage {
+		a.dropImageLocked()
 	}
 	if captured != nil {
 		a.SourceText = *captured

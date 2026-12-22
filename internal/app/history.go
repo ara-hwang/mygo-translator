@@ -43,6 +43,7 @@ func (a *App) pruneHistoryLocked() {
 func (a *App) openHistoryEntry(entry core.HistoryEntry) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
+	a.dropImageLocked()
 	a.SourceText, a.OutputText = entry.Source, entry.Translation
 	a.OutputStats, a.ExplainFor = "", ""
 	a.ExplainNotes = nil

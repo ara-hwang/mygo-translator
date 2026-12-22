@@ -23,6 +23,10 @@ func TestMain(m *testing.M) {
 		_ = conn.Close()
 		os.Exit(0)
 	}
+	if os.Getenv(ocrHelperMode) != "" {
+		serveOCRHelper()
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
 }
 
