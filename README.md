@@ -196,6 +196,7 @@ scripts/
 
 - `go test ./...`: 코어(프롬프트, 언어표, SSE 청크 분할, 취소, 타임아웃, 헬스 대기, 모델 선택, 설정 검증(단축키 포함), 경로, 용어집, 출력 정규화) 통과. PATH에 llama-server가 있으면 서버 탐색 테스트만 실패합니다(상단 참고).
 - `gofmt -l .` / `go vet ./...` 통과.
+- Windows 내장 OCR은 `TestBuiltinRecognizerReadsText`가 설치된 언어(영어·한국어)로 실제 글자 이미지를 읽어 확인합니다. GitHub Actions의 Windows에는 영어만 있어 한국어는 건너뜁니다.
 - 단축키의 실제 등록·트리거·캡처 동작과 UI 조작은 Windows 전용이라 이 저장소의 자동화 범위 밖입니다. Windows에서 설정 탭 → 단축키 스위치로 직접 확인하세요.
 
 ## 라이선스 및 출처

@@ -60,15 +60,6 @@ jobs:
           # The server discovery test fails when llama-server is on PATH.
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'llama-server.exe')) }) -join ';'
           go test ./...
-      - name: Built-in OCR check (temporary)
-        shell: pwsh
-        run: |
-          go test -count=1 -v -timeout 3m -run TestBuiltinRecognizerReadsText ./internal/app
-          $failed = $LASTEXITCODE
-          $job = Start-Job { Add-WindowsCapability -Online -Name 'Language.OCR~~~ko-KR~0.0.1.0' }
-          if (Wait-Job $job -Timeout 480) { Receive-Job $job -ErrorAction Continue | Out-String | Write-Host } else { Write-Host 'OCR install timed out' }
-          go test -count=1 -v -timeout 3m -run TestBuiltinRecognizerReadsText ./internal/app
-          exit ($failed + $LASTEXITCODE)
 
   package:
     needs: changes
