@@ -24,8 +24,8 @@ func TestExplanationPromptQuotesSourceAndTranslation(t *testing.T) {
 }
 
 func TestExplanationDoesNotChangeTranslationPrompts(t *testing.T) {
-	prompt := BuildPromptFromSettings(PromptSettings{Explain: true}, "안녕하세요", "en")
-	if prompt != BuildPromptFromSettings(PromptSettings{}, "안녕하세요", "en") {
+	prompt := BuildPromptFromSettings(PromptSettings{Explain: true}, "", "안녕하세요", "en")
+	if prompt != BuildPromptFromSettings(PromptSettings{}, "", "안녕하세요", "en") {
 		t.Fatalf("explain changed the translation prompt: %q", prompt)
 	}
 }

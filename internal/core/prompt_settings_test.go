@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -26,9 +27,21 @@ func TestBuildPromptSettings(t *testing.T) {
 		{"delimiters precede glossary and style", PromptSettings{Style: "격식체", UseGlossary: true, Glossary: "API=>인터페이스", PreserveDelimiters: true}, "en", "Please accurately translate the following text into English. You must retain the exact same number of delimiters in the translation. Strictly do not omit, escape, or translate these symbols, and pay close attention to their placement:\n\n" + source},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := BuildPromptFromSettings(tc.settings, source, tc.target); got != tc.want {
+			if got := BuildPromptFromSettings(tc.settings, "", source, tc.target); got != tc.want {
 				t.Fatalf("prompt = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSituationPromptPrecedesStandingOptions(t *testing.T) {
+	settings := PromptSettings{Style: "격식체", UseGlossary: true, Glossary: "API=>인터페이스", PreserveDelimiters: true}
+	want := "[Background Information]\n고객 안내\n\nPlease translate the following text into English, taking the provided background information into consideration.\n\n[Source Text]\nAPI"
+	if got := BuildPromptFromSettings(settings, " 고객 안내\n", "API", "en"); got != want {
+		t.Fatalf("prompt = %q, want %q", got, want)
+	}
+	active, ignored := ResolvePromptFeatures(settings, "고객 안내")
+	if active != PromptContext || !slices.Equal(ignored, []PromptFeature{PromptDelimiters, PromptGlossary, PromptStyle}) {
+		t.Fatalf("active = %v, ignored = %v", active, ignored)
 	}
 }

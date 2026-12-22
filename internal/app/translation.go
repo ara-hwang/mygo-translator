@@ -22,6 +22,8 @@ func (a *App) startTranslate(captured *string) {
 	}
 	if captured != nil {
 		a.SourceText = *captured
+		// The situation described the previous text, not the captured one.
+		a.PromptSituation = ""
 		a.OutputText, a.OutputStats, a.ExplainFor = "", "", ""
 		a.ExplainNotes = nil
 		a.Tab = tabTranslate
@@ -45,14 +47,15 @@ func (a *App) startTranslate(captured *string) {
 	persist := a.reconcileLanguagesLocked()
 	settings := a.settings
 	sourceCode, targetCode := settings.SourceLang, settings.TargetLang
-	promptSettings := settings.Prompt
+	promptSettings, situation := settings.Prompt, a.PromptSituation
 	generation := settings.Generation
 	translateNotice := ""
 	if settings.AutoSource && strings.TrimSpace(source) != "" {
-		var detected, swapped bool
-		sourceCode, targetCode, detected, swapped = core.ResolveDirectionForModel(modelKind, source, sourceCode, targetCode)
+		auto := core.ResolveAutoSource(modelKind, source, sourceCode, targetCode)
+		var swapped bool
+		sourceCode, targetCode, _, swapped = core.ResolveDirectionForModel(modelKind, source, sourceCode, targetCode)
 		switch {
-		case !detected:
+		case auto.NeedsSelection:
 			translateNotice = "소스 언어를 인식하지 못했습니다. 원문 언어를 직접 선택해 주세요."
 		case swapped:
 			translateNotice = "감지된 언어가 타깃과 같아 방향을 바꿉니다."
@@ -95,7 +98,7 @@ func (a *App) startTranslate(captured *string) {
 	}
 	a.Invalidate()
 
-	prompt := core.BuildPromptFromSettings(promptSettings, source, targetCode)
+	prompt := core.BuildPromptFromSettings(promptSettings, situation, source, targetCode)
 	endpoint := core.LocalhostEndpoint(settings.Server.Port)
 	const model = "hy-mt2"
 	go func() {
