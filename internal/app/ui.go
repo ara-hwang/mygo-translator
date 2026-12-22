@@ -105,6 +105,9 @@ func (a *App) view(c *ui.Context) {
 				a.StartTranslate()
 			}
 		})
+		// The editor takes the paste first while it has the focus.
+		services := c.Services()
+		c.OnShortcut(ui.Ctrl, ui.KeyV, func() { a.pasteImage(services) })
 	}
 
 	ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
@@ -201,6 +204,8 @@ func (a *App) progress() core.DownloadProgress {
 func (a *App) translateView(c *ui.Context) {
 	theme := c.Theme()
 	streaming := a.isStreaming()
+	input := a.imageInputView()
+	busy := streaming || input.reading()
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			a.modelStatusView(c, streaming)
@@ -218,26 +223,45 @@ func (a *App) translateView(c *ui.Context) {
 		})
 		a.translateOptionsView(c, streaming)
 		ui.Row(c).Grow(1).MinHeight(0).Gap(12).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
-				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
+			services := c.Services()
+			source := ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
+				Radius(10).Border(1, theme.Border).Background(theme.Background)
+			if source.FileDragOver() {
+				source.Border(1, theme.Accent)
+			}
+			if dropped := source.DroppedFiles(); len(dropped) > 0 && !a.openImageFiles(dropped) {
+				a.Mu.Lock()
+				a.Notice = "이미지 파일을 끌어다 놓으세요."
+				a.Mu.Unlock()
+			}
+			source.Children(func() {
+				if input.image != nil {
+					a.imageInputRow(c, input)
+				}
 				ui.TextArea(c.Key("source-editor"), &a.SourceText).Label("원문").
-					Placeholder("번역할 텍스트…").
+					OnPaste(func(text string) bool { return text == "" && a.pasteImage(services) }).
+					Placeholder("번역할 텍스트 또는 이미지…").
 					FontSize(float32(a.textSize())).Background(theme.Background).
 					Border(0, theme.Border).Grow(1).MinHeight(60)
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, fmt.Sprintf("%d자", utf8.RuneCountInString(a.SourceText))).FontSize(11).TextColor(theme.TextMuted)
 					ui.Box(c).Grow(1)
-					if ui.Button(c, "붙여넣기").Disabled(streaming).Clicked() {
-						text := strings.ReplaceAll(c.Services().ReadClipboard(), "\r\n", "\n")
+					if ui.Button(c, "이미지 열기").Disabled(busy).Clicked() {
+						a.browseImage()
+					}
+					if ui.Button(c, "붙여넣기").Disabled(busy).Clicked() {
+						text := strings.ReplaceAll(services.ReadClipboard(), "\r\n", "\n")
 						if strings.TrimSpace(text) != "" {
+							a.removeImage()
 							a.SourceText = text
-						} else {
+						} else if !a.pasteImage(services) {
 							a.Mu.Lock()
-							a.Notice = "클립보드에 붙여넣을 텍스트가 없습니다."
+							a.Notice = "클립보드에 붙여넣을 텍스트나 이미지가 없습니다."
 							a.Mu.Unlock()
 						}
 					}
-					if ui.Button(c, "지우기").Disabled(streaming || a.SourceText == "").Clicked() {
+					if ui.Button(c, "지우기").Disabled(busy || (a.SourceText == "" && input.image == nil)).Clicked() {
+						a.removeImage()
 						a.SourceText = ""
 					}
 				})
@@ -261,8 +285,9 @@ func (a *App) translateView(c *ui.Context) {
 			if stats := a.statsText(); stats != "" {
 				ui.Text(c, stats).FontSize(11).TextColor(theme.TextMuted)
 			}
-			if streaming {
+			if busy {
 				if ui.Button(c, "중지").Clicked() {
+					a.cancelOCR()
 					a.CancelTranslate()
 				}
 			} else if a.needsSetup() {
@@ -273,6 +298,96 @@ func (a *App) translateView(c *ui.Context) {
 				a.StartTranslate()
 			}
 		})
+	})
+}
+
+// imageInputRow shows the image above the text read from it, with what to do
+// when it could not be read.
+func (a *App) imageInputRow(c *ui.Context, input imageInput) {
+	theme := c.Theme()
+	ui.Row(c.Key("source-image")).Shrink(0).Padding(8).Gap(8).AlignItems(ui.Center).
+		Radius(6).Background(theme.Surface).Children(func() {
+		ui.Image(c, input.image.thumb).Label("번역할 이미지").Size(64, 48).Shrink(0).Radius(4).Fit(ui.Contain)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				if input.reading() {
+					ui.Spinner(c)
+				}
+				if input.detail != "" {
+					detail := ui.Text(c, input.detail).FontSize(11).MinWidth(0).TextColor(theme.TextMuted)
+					if input.step == ocrFailed {
+						detail.TextColor(theme.Danger)
+					}
+				}
+			})
+			if input.reading() {
+				return
+			}
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+				switch input.step {
+				case ocrNeedsLanguage:
+					if ui.Button(c, "Windows 언어 설정 열기").Clicked() {
+						a.openLanguageSettings()
+					}
+				case ocrNeedsModel:
+					a.ocrDownloadButton(c)
+				case ocrNeedsRuntime:
+					if ui.Button(c, "모델 탭 열기").Clicked() {
+						a.showSetup()
+					}
+				}
+				if ui.Button(c, "다시 읽기").Clicked() {
+					a.startOCR()
+				}
+				if ui.Button(c, "이미지 제거").Clicked() {
+					a.removeImage()
+				}
+			})
+		})
+	})
+}
+
+// ocrDownloadButton offers the text recognition model and its download size.
+func (a *App) ocrDownloadButton(c *ui.Context) {
+	a.Mu.Lock()
+	current := a.DownloadID
+	a.Mu.Unlock()
+	switch {
+	case current == core.LocalOCRModel.ID:
+		if ui.Button(c, "취소").Clicked() {
+			a.CancelDownload()
+		}
+	case core.LocalOCRModel.Installed(a.paths.OCRModelsDir()):
+		ui.Text(c, "설치됨").FontSize(11).TextColor(c.Theme().Success)
+	case current != "":
+		ui.Text(c, "대기 중").FontSize(11).TextColor(c.Theme().TextMuted)
+	default:
+		if ui.Button(c, "다운로드").Tooltip(core.LocalOCRModel.SizeLabel()).Clicked() {
+			a.StartOCRDownload()
+		}
+	}
+}
+
+// ocrModelView is the card of the optional text recognition model.
+func (a *App) ocrModelView(c *ui.Context) {
+	theme := c.Theme()
+	model := core.LocalOCRModel
+	ui.Text(c, "글자 인식 모델").Bold()
+	ui.Column(c.Key(model.ID)).Padding(12).Gap(6).Radius(8).Border(1, theme.Border).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, model.Name).FontSize(12).Bold().Grow(1).MinWidth(0)
+			ui.Text(c, model.SizeLabel()).FontSize(11).TextColor(theme.TextMuted)
+			a.ocrDownloadButton(c)
+		})
+		ui.Text(c, model.Note).FontSize(11).TextColor(theme.TextMuted)
+		a.Mu.Lock()
+		downloading := a.DownloadID == model.ID
+		a.Mu.Unlock()
+		if downloading {
+			progress := a.progress()
+			ui.Progress(c, progress.Fraction()).FillWidth()
+			ui.Text(c, progress.Label()).FontSize(11).TextColor(theme.TextMuted)
+		}
 	})
 }
 
@@ -370,6 +485,8 @@ func (a *App) modelsView(c *ui.Context) {
 				ui.TextArea(c, &log).Height(100)
 			}
 		})
+
+		a.ocrModelView(c)
 
 		sysSpecs := a.systemSpecsView()
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {

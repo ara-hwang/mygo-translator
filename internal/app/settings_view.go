@@ -29,6 +29,8 @@ var (
 	appearanceValues       = []core.Appearance{core.AppearanceSystem, core.AppearanceLight, core.AppearanceDark}
 	promptLanguageLabels   = []string{"자동", "영어", "중국어"}
 	promptLanguageValues   = []core.PromptLanguage{core.PromptAuto, core.PromptEnglish, core.PromptChinese}
+	ocrEngineLabels        = []string{"Windows 내장 OCR", "로컬 모델"}
+	ocrEngineValues        = []core.OCREngine{core.OCRWindows, core.OCRLocal}
 	historyRetentionLabels = []string{"최근 7일", "최근 30일", "무제한"}
 	historyRetentionValues = []int{7, 30, 0}
 	stylePresets           = []struct {
@@ -49,6 +51,7 @@ func (a *App) syncSettingsDraftControls(section core.SettingsSection) {
 	case core.SettingsTranslation:
 		i := max(0, slices.Index(promptLanguageValues, a.SettingsDraft.Prompt.Language))
 		a.PromptLanguageSel = promptLanguageLabels[i]
+		a.OCREngineSel = max(0, slices.Index(ocrEngineValues, a.SettingsDraft.OCREngine))
 	}
 }
 
@@ -217,7 +220,7 @@ func (a *App) commitSettingsSection(section core.SettingsSection, registerHotkey
 			a.pruneHistoryLocked()
 		}
 	case core.SettingsTranslation:
-		a.settings.Prompt = next.Prompt
+		a.settings.Prompt, a.settings.OCR = next.Prompt, next.OCR
 	case core.SettingsEngine:
 		a.settings.Server = next.Server
 		a.Notice = "엔진 설정을 저장했습니다. 다음 엔진 시작부터 적용됩니다."
@@ -526,6 +529,22 @@ func (a *App) translationSettingsView(c *ui.Context) {
 		settingsDivider(c)
 		settingsSwitch(c, "번역 후 설명 추가", "", &prompt.Explain)
 	})
+	// Without a built-in recognizer there is nothing to choose.
+	if builtinOCR {
+		settingsCard(c, func() {
+			description := ""
+			if a.SettingsDraft.OCREngine == core.OCRLocal {
+				description = core.LocalOCRModel.Name + " · 모델 탭에서 다운로드"
+				if core.LocalOCRModel.Installed(a.paths.OCRModelsDir()) {
+					description = core.LocalOCRModel.Name + " · 설치됨"
+				}
+			}
+			settingsRow(c, "글자 인식", description, false, func() {
+				ui.Segmented(c, &a.OCREngineSel, ocrEngineLabels...).Label("글자 인식").Shrink(0)
+				a.SettingsDraft.OCREngine = ocrEngineValues[a.OCREngineSel]
+			})
+		})
+	}
 	settingsCard(c, func() {
 		settingsRow(c, "스타일 지시문", "", false, func() {
 			ui.Column(c).Shrink(0).Gap(6).Children(func() {
