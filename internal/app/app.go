@@ -62,9 +62,13 @@ type App struct {
 	setupDetails        bool
 	setupChoosingModel  bool
 
-	Mu                 sync.Mutex
-	Tab                int
-	SourceText         string
+	Mu         sync.Mutex
+	Tab        int
+	SourceText string
+	// PromptSituation is the background for the current text; it is never saved.
+	PromptSituation    string
+	situationOpen      bool
+	confirmHistoryWipe bool
 	OutputText         string
 	OutputStats        string
 	ExplainNotes       []string

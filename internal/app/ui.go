@@ -65,6 +65,7 @@ var (
 	chevronUpIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 10l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 	chevronsDownIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4.5l4 3.5 4-3.5M4 8.5l4 3.5 4-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 	chevronsUpIcon   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 7.5l4-3.5 4 3.5M4 11.5l4-3.5 4 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
+	swapIcon         = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 5.5h10l-2.5-2.5M13 10.5H3l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
 	specRamIcon      = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="4.5" width="12" height="7" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 7v2M8 7v2M11 7v2M4.5 11.5v2M8 11.5v2M11.5 11.5v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
 	specVramIcon     = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3.5" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="1.4"/><circle cx="6.2" cy="7.5" r="2" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 6.2h1.5M10.5 8.8h1.5M4.5 11.5v2M9.5 11.5v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
 	specDeviceIcon   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`))
@@ -212,12 +213,16 @@ func (a *App) translateView(c *ui.Context) {
 				a.zoomText(core.ZoomReset)
 			}
 		})
+		a.translateOptionsView(c, streaming)
 		ui.Row(c).Grow(1).MinHeight(0).Gap(12).AlignItems(ui.Stretch).Children(func() {
 			ui.Column(c.Key("source-panel")).Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
+				ui.TextArea(c.Key("source-editor"), &a.SourceText).Label("원문").
+					Placeholder("번역할 텍스트…").
+					FontSize(float32(a.textSize())).Background(theme.Background).
+					Border(0, theme.Border).Grow(1).MinHeight(60)
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "원문").FontSize(11).TextColor(theme.TextMuted)
-					ui.Select(c, &a.SourceSelName, a.sourceLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
+					ui.Text(c, fmt.Sprintf("%d자", utf8.RuneCountInString(a.SourceText))).FontSize(11).TextColor(theme.TextMuted)
 					ui.Box(c).Grow(1)
 					if ui.Button(c, "붙여넣기").Disabled(streaming).Clicked() {
 						text := strings.ReplaceAll(c.Services().ReadClipboard(), "\r\n", "\n")
@@ -229,15 +234,6 @@ func (a *App) translateView(c *ui.Context) {
 							a.Mu.Unlock()
 						}
 					}
-				})
-				ui.Box(c).Height(1).Background(theme.Border)
-				ui.TextArea(c.Key("source-editor"), &a.SourceText).
-					Placeholder("번역할 텍스트…").
-					FontSize(float32(a.textSize())).Background(theme.Background).
-					Border(0, theme.Border).Grow(1).MinHeight(60)
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, fmt.Sprintf("%d자", utf8.RuneCountInString(a.SourceText))).FontSize(11).TextColor(theme.TextMuted)
-					ui.Box(c).Grow(1)
 					if ui.Button(c, "지우기").Disabled(streaming || a.SourceText == "").Clicked() {
 						a.SourceText = ""
 					}
@@ -245,24 +241,21 @@ func (a *App) translateView(c *ui.Context) {
 			})
 			ui.Column(c.Key("result-panel")).Label("번역 결과 패널").Grow(1).MinWidth(0).MinHeight(0).Padding(12).Gap(8).
 				Radius(10).Border(1, theme.Border).Background(theme.Background).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "번역").FontSize(11).TextColor(theme.TextMuted)
-					ui.Select(c, &a.TargetSelName, a.targetLanguageNames()).Width(126).OnChange(a.syncLanguageSelects)
+				ui.TextArea(c.Key("result-editor"), &a.OutputText).Label("번역 결과").
+					Placeholder("번역 결과").FontSize(float32(a.textSize())).
+					Background(theme.Background).Border(0, theme.Border).Grow(1).MinHeight(60)
+				a.explanationView(c)
+				ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Grow(1)
 					if ui.Button(c, "결과 복사").Disabled(strings.TrimSpace(a.OutputText) == "").Clicked() {
 						a.CopyTranslation()
 					}
 				})
-				ui.Box(c).Height(1).Background(theme.Border)
-				ui.TextArea(c.Key("result-editor"), &a.OutputText).
-					Placeholder("번역 결과").FontSize(float32(a.textSize())).
-					Background(theme.Background).Border(0, theme.Border).Grow(1).MinHeight(60)
-				a.explanationView(c)
 			})
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, "언어 바꾸기 ⇄").Disabled(streaming).Clicked() {
-				a.SwapLanguages()
+			if status := a.promptFeatureStatus(); status != "" {
+				ui.Text(c, status).FontSize(11).TextColor(theme.Warning)
 			}
 			ui.Box(c).Grow(1)
 			if stats := a.statsText(); stats != "" {
