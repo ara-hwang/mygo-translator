@@ -36,6 +36,9 @@ type LaunchConfig struct {
 	ServerPath string
 	// ModelPath is the path to the .gguf model.
 	ModelPath string
+	// MMProjPath is the vision projector of an image model; empty for the
+	// translation models.
+	MMProjPath string
 	// Port is the loopback port to bind.
 	Port int
 	// CtxSize is the context window.
@@ -55,7 +58,7 @@ type LaunchConfig struct {
 // argument. --jinja is required because the Hy-MT2/Hy-MT3 chat template ships
 // inside the GGUF.
 func (c LaunchConfig) Args() []string {
-	return []string{
+	args := []string{
 		"-m", c.ModelPath,
 		"--host", "127.0.0.1",
 		"--port", strconv.Itoa(c.Port),
@@ -66,6 +69,10 @@ func (c LaunchConfig) Args() []string {
 		"--jinja",
 		"--alias", c.Alias,
 	}
+	if c.MMProjPath != "" {
+		args = append(args, "--mmproj", c.MMProjPath)
+	}
+	return args
 }
 
 // Endpoint is the endpoint the server will listen on.
