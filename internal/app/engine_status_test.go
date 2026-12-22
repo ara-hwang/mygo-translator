@@ -75,3 +75,20 @@ func TestFailedSetupOffersCatalogWithExistingModel(t *testing.T) {
 		t.Fatal("current model can no longer be retried")
 	}
 }
+
+func TestEngineStatusSitsBesideModelName(t *testing.T) {
+	a := workspaceApp()
+	a.EngineState = core.EngineState{Kind: core.EngineReady}
+	a.runningModel = "Hy-MT3-1.8B-Q4_K_M.gguf"
+	view := ui.NewTester(a.view, 700, 480)
+	model, modelOK := view.Find("Hy-MT3-1.8B-Q4_K_M")
+	status, statusOK := view.Find("준비됨")
+	if !modelOK || !statusOK || status.X < model.X+model.W || status.X > model.X+model.W+12 {
+		t.Fatalf("status %+v is not beside model %+v", status, model)
+	}
+	a.Streaming = true
+	view.Frame()
+	if !view.HasText("번역 중…") || view.HasText("준비됨") {
+		t.Fatal("active translation is not shown as the model status")
+	}
+}

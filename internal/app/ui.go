@@ -108,7 +108,7 @@ func (a *App) view(c *ui.Context) {
 	}
 
 	ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
-		a.navBar(c, guided)
+		a.navBar(c)
 		ui.Box(c).Grow(1).MinHeight(0).Children(func() {
 			switch tab {
 			case tabTranslate:
@@ -128,33 +128,41 @@ func (a *App) view(c *ui.Context) {
 	})
 }
 
-// navBar puts the engine state at the right end of the tab row.
-func (a *App) navBar(c *ui.Context, guided bool) {
+// navBar is the tab row; a download in progress shows at its right end.
+func (a *App) navBar(c *ui.Context) {
 	theme := c.Theme()
 	ui.Row(c).PaddingX(10).Gap(8).AlignItems(ui.Center).
 		Background(theme.Surface.Alpha(0.55)).Children(func() {
 		ui.Tabs(c, &a.Tab, "번역", "모델", "설정", "히스토리")
-		ui.Box(c).Grow(1) // Spacer pushing the engine state right.
-		state := a.engineStateView()
-		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-			if guided && !state.IsBusy() && !state.IsReady() {
-				ui.Text(c, "●").FontSize(11).TextColor(theme.Warning)
-				ui.Text(c, "첫 설정 필요").FontSize(11)
-			} else {
-				ui.Text(c, "●").FontSize(11).TextColor(engineStatusColor(state.Kind, theme))
-				ui.Text(c, a.EngineLabel()).FontSize(11)
-			}
-		})
-		if a.isStreaming() {
-			ui.Spinner(c)
-			ui.Text(c, "번역 중").FontSize(11)
-		}
+		ui.Box(c).Grow(1)
 		if a.isDownloading() {
 			ui.Spinner(c)
 			ui.Text(c, a.progress().Label()).FontSize(11)
 		}
 	})
 	ui.Box(c).FillWidth().Height(1).Background(theme.Border.Alpha(0.7))
+}
+
+// modelStatusView reads as one phrase: the state color, the model in use and
+// what its engine is doing.
+func (a *App) modelStatusView(c *ui.Context, streaming bool) {
+	theme := c.Theme()
+	state := a.engineStateView()
+	color, label := engineStatusColor(state.Kind, theme), a.EngineLabel()
+	switch {
+	case streaming:
+		label = "번역 중…"
+	case a.needsSetup() && !state.IsBusy() && !state.IsReady():
+		color, label = theme.Warning, "첫 설정 필요"
+	}
+	ui.Row(c).Grow(1).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "●").FontSize(9).TextColor(color).Shrink(0)
+		if model := a.selectedModelShort(); model != "" {
+			ui.Text(c, strings.TrimSuffix(model, filepath.Ext(model))).FontSize(12).Bold().Shrink(0)
+		}
+		// A failure detail can be longer than the row.
+		ui.Text(c, label).FontSize(12).TextColor(theme.TextMuted).MinWidth(0).SingleLine().Ellipsis("…").Tooltip(label)
+	})
 }
 
 // engineStatusColor uses theme colors so the indicator remains legible in both themes.
@@ -195,12 +203,7 @@ func (a *App) translateView(c *ui.Context) {
 	streaming := a.isStreaming()
 	ui.Column(c).Fill().Padding(16).Gap(12).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "번역").FontSize(18).Bold()
-			if model := a.selectedModelShort(); model != "" {
-				label := fmt.Sprintf("%s · %s", strings.TrimSuffix(model, filepath.Ext(model)), a.activeModelKind().LanguageSummary())
-				ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
-			}
-			ui.Box(c).Grow(1)
+			a.modelStatusView(c, streaming)
 			ui.Text(c, "글자 크기").FontSize(11).TextColor(theme.TextMuted)
 			if ui.Button(c, "A−").Tooltip("글자 크기 줄이기").Clicked() {
 				a.zoomText(core.ZoomOut)
@@ -254,9 +257,6 @@ func (a *App) translateView(c *ui.Context) {
 			})
 		})
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if status := a.promptFeatureStatus(); status != "" {
-				ui.Text(c, status).FontSize(11).TextColor(theme.Warning)
-			}
 			ui.Box(c).Grow(1)
 			if stats := a.statsText(); stats != "" {
 				ui.Text(c, stats).FontSize(11).TextColor(theme.TextMuted)
