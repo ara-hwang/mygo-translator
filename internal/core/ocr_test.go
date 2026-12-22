@@ -236,3 +236,17 @@ func TestOCRServerReportsAFailedLaunchAndHonorsCancel(t *testing.T) {
 		t.Fatal("started again after Shutdown")
 	}
 }
+
+func TestCleanOCRTable(t *testing.T) {
+	for _, tc := range []struct{ name, raw, want string }{
+		// The first case is an answer of PaddleOCR-VL-1.8.
+		{"table", "품목<fcel>수량<fcel>단가<fcel>합계<nl><fcel>사과<fcel>12<fcel>1,500<fcel>18,000<nl><fcel>총계<fcel>21<ecel><fcel>44,400<nl>",
+			"품목 | 수량 | 단가 | 합계\n사과 | 12 | 1,500 | 18,000\n총계 | 21 |  | 44,400"},
+		{"merged cells", "<fcel>A<lcel><fcel>B<nl><ucel><xcel><fcel>C<nl>", "A |  | B\n |  | C"},
+		{"plain text", "if a <b> | c\n취소 저장", "if a <b> | c\n취소 저장"},
+	} {
+		if got := cleanOCRTable(tc.raw); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

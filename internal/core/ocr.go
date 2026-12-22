@@ -134,6 +134,31 @@ func isUnspacedCJK(r rune) bool {
 		(r >= 0x3001 && r <= 0x301F) || r == 'ー' || (r >= 0xFF01 && r <= 0xFF0F) || (r >= 0xFF1A && r <= 0xFF20)
 }
 
+// The tags PaddleOCR-VL marks table cells with: a filled or empty cell, one
+// merged with its neighbors, and the end of a row.
+var ocrCellTags = strings.NewReplacer("<ecel>", "<fcel>", "<lcel>", "<fcel>", "<ucel>", "<fcel>", "<xcel>", "<fcel>")
+
+// cleanOCRTable turns a table answer into lines of cells separated by " | ".
+// Text without table tags stays as it is.
+func cleanOCRTable(text string) string {
+	if !strings.Contains(text, "<nl>") && !strings.Contains(text, "<fcel>") {
+		return text
+	}
+	var rows []string
+	for row := range strings.SplitSeq(strings.ReplaceAll(text, "<nl>", "\n"), "\n") {
+		// A tag opens its cell, though the first one of an answer is missing.
+		row = strings.TrimPrefix(ocrCellTags.Replace(strings.TrimSpace(row)), "<fcel>")
+		cells := strings.Split(row, "<fcel>")
+		for i := range cells {
+			cells[i] = strings.TrimSpace(cells[i])
+		}
+		if joined := strings.Join(cells, " | "); strings.Trim(joined, " |") != "" {
+			rows = append(rows, joined)
+		}
+	}
+	return strings.Join(rows, "\n")
+}
+
 // OCRTimeout bounds one recognition request, which runs on the CPU by default.
 const OCRTimeout = 300 * time.Second
 
@@ -157,5 +182,5 @@ func RecognizeImage(ctx context.Context, endpoint Endpoint, model OCRModel, png 
 	if result.Cancelled {
 		return OCRResult{}, ctx.Err()
 	}
-	return OCRResult{Text: result.Text, Truncated: result.FinishReason == "length"}, nil
+	return OCRResult{Text: cleanOCRTable(result.Text), Truncated: result.FinishReason == "length"}, nil
 }
