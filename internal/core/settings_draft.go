@@ -12,6 +12,7 @@ const (
 type SettingsDraft struct {
 	Appearance       Appearance
 	AccentColor      AccentColor
+	UIScale          UIScale
 	Desktop          DesktopSettings
 	History          HistorySettings
 	HotkeyEnabled    bool
@@ -26,7 +27,7 @@ type SettingsDraft struct {
 func (d *SettingsDraft) Revert(section SettingsSection, s Settings) {
 	switch section {
 	case SettingsGeneral:
-		d.Appearance, d.AccentColor, d.Desktop, d.History = s.Appearance, s.AccentColor, s.Desktop, s.History
+		d.Appearance, d.AccentColor, d.UIScale, d.Desktop, d.History = s.Appearance, s.AccentColor, s.UIScale, s.Desktop, s.History
 		d.HotkeyEnabled = s.Hotkey.Enabled
 		d.DoubleTapEnabled = s.Hotkey.DoubleTapEnabled
 		d.HotkeyCombo = nil
@@ -56,6 +57,7 @@ func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, err
 	switch section {
 	case SettingsGeneral:
 		s.Appearance, s.AccentColor, s.Desktop, s.History = d.Appearance, d.AccentColor, d.Desktop, d.History
+		s.UIScale = UIScale(ClampUIScale(int(d.UIScale)))
 		s.Hotkey.Enabled, s.Hotkey.Combo = d.HotkeyEnabled, sanitizeHotkeyCombo(d.HotkeyCombo)
 		s.Hotkey.DoubleTapEnabled = d.DoubleTapEnabled
 	case SettingsTranslation:
@@ -86,6 +88,7 @@ func (d SettingsDraft) DirtyCount(section SettingsSection, s Settings) int {
 		changes = []bool{
 			d.Appearance != s.Appearance,
 			d.AccentColor != s.AccentColor,
+			d.UIScale != s.UIScale,
 			d.Desktop.KeepInTray != s.Desktop.KeepInTray,
 			d.Desktop.StartWithWindows != s.Desktop.StartWithWindows,
 			d.HotkeyEnabled != s.Hotkey.Enabled,

@@ -66,6 +66,7 @@ mygo(Go 네이티브 UI 라이브러리)로 만든 데스크톱 번역기입니�
 
 4. **번역**
    원문을 입력하거나 **붙여넣기**를 누른 뒤 **번역하기** 또는 `Ctrl+Enter`로 번역합니다. 번역 탭의 글자 크기(`A−` / `A+`)로 양쪽 에디터 크기를 조절할 수 있습니다.
+   앱 전체 화면 배율은 **설정 > 일반**의 **화면 배율**(75~200%)에서 조절하고 **일반 설정 저장**을 누르면 적용·저장됩니다.
    다른 앱의 선택 텍스트를 번역하려면 **설정 탭**에서 **선택한 텍스트를 자동 번역**을 켜세요(기본 단축키 `Ctrl+Shift+C`).
 
 ## 모델 선택 가이드
@@ -143,7 +144,7 @@ Zed	제드
 
 `%LOCALAPPDATA%\mygo-translator\`가 없는 경우 첫 실행 시 기존 `%LOCALAPPDATA%\offline-translator\` 폴더를 새 이름으로 이동합니다. 두 폴더가 모두 있으면 합치거나 덮어쓰지 않습니다. 기존 `%LOCALAPPDATA%\HyMT\` 데이터는 자동으로 이동하거나 복사하지 않습니다.
 
-`settings.json`에는 언어 쌍(출발 언어 자동 감지 상태 포함), 생성 파라미터(기본값은 Tencent 권장값: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, max_tokens 4096), 프롬프트 옵션, 서버 옵션(ctx, threads, GPU layers, port), 트레이·자동 실행 옵션, 단축키 옵션, 에디터 글자 크기가 저장됩니다. 파일 레이아웃은 과거 버전과 호환됩니다.
+`settings.json`에는 언어 쌍(출발 언어 자동 감지 상태 포함), 생성 파라미터(기본값은 Tencent 권장값: temperature 0.7, top_p 0.6, top_k 20, repetition_penalty 1.05, max_tokens 4096), 프롬프트 옵션, 서버 옵션(ctx, threads, GPU layers, port), 트레이·자동 실행 옵션, 단축키 옵션, 에디터 글자 크기, 화면 배율이 저장됩니다. 파일 레이아웃은 과거 버전과 호환됩니다.
 
 ## 문제 해결
 

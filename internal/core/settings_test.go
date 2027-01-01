@@ -210,6 +210,86 @@ func TestMissingOrMalformedTextSizeFallsBackToDefault(t *testing.T) {
 	}
 }
 
+func TestUIScaleDefaultsZoomStepsAndClamps(t *testing.T) {
+	if DefaultSettings().UIScale != UIScale(UIScaleDefault) {
+		t.Fatalf("default ui scale = %d", DefaultSettings().UIScale)
+	}
+	if ZoomUIScale(100, ZoomIn) != 105 || ZoomUIScale(100, ZoomOut) != 95 {
+		t.Fatal("zoom steps wrong")
+	}
+	if ZoomUIScale(150, ZoomReset) != UIScaleDefault {
+		t.Fatal("reset wrong")
+	}
+	if ZoomUIScale(UIScaleMax, ZoomIn) != UIScaleMax {
+		t.Fatal("max clamp wrong")
+	}
+	if ZoomUIScale(UIScaleMin, ZoomOut) != UIScaleMin {
+		t.Fatal("min clamp wrong")
+	}
+	if ZoomUIScale(203, ZoomIn) != UIScaleMax {
+		t.Fatal("203 in wrong")
+	}
+	if ZoomUIScale(0, ZoomIn) != UIScaleMin+UIScaleStep {
+		t.Fatal("0 in wrong")
+	}
+	if ZoomUIScale(65000, ZoomOut) != UIScaleMax-UIScaleStep {
+		t.Fatal("oversize out wrong")
+	}
+	if UIScaleZoom(UIScale(125)) != 1.25 || UIScaleZoom(UIScale(0)) != float32(UIScaleMin)/100 {
+		t.Fatal("zoom factor wrong")
+	}
+}
+
+func TestUIScaleIsSanitizedAndPersisted(t *testing.T) {
+	scaled := func(percent UIScale) Settings { s := DefaultSettings(); s.UIScale = percent; return s }
+	if scaled(20).Sanitized().UIScale != UIScale(UIScaleMin) {
+		t.Fatal("small scale must clamp to min")
+	}
+	if scaled(999).Sanitized().UIScale != UIScale(UIScaleMax) {
+		t.Fatal("big scale must clamp to max")
+	}
+
+	path := filepath.Join(t.TempDir(), "settings.json")
+	scaled(150).Save(path)
+	loaded, warning := LoadOrDefault(path)
+	if warning != "" || loaded.UIScale != 150 {
+		t.Fatalf("loaded %d warning %q", loaded.UIScale, warning)
+	}
+}
+
+func TestMissingOrMalformedUIScaleFallsBackToDefault(t *testing.T) {
+	parse := func(json string) UIScale {
+		path := filepath.Join(t.TempDir(), "settings.json")
+		os.WriteFile(path, []byte(json), 0o644)
+		s, warning := LoadOrDefault(path)
+		if warning != "" {
+			t.Fatal(warning)
+		}
+		return s.UIScale
+	}
+	if parse(`{"source_lang":"ko"}`) != UIScale(UIScaleDefault) {
+		t.Fatal("missing ui scale must default")
+	}
+	if parse(`{"ui_scale":"big"}`) != UIScale(UIScaleDefault) {
+		t.Fatal("string ui scale must default")
+	}
+	if parse(`{"ui_scale":{"percent":125}}`) != UIScale(UIScaleDefault) {
+		t.Fatal("object ui scale must default")
+	}
+	if parse(`{"ui_scale":null}`) != UIScale(UIScaleDefault) {
+		t.Fatal("null ui scale must default")
+	}
+	if parse(`{"ui_scale":-20}`) != UIScale(UIScaleMin) {
+		t.Fatal("negative ui scale must clamp to min")
+	}
+	if parse(`{"ui_scale":100000}`) != UIScale(UIScaleMax) {
+		t.Fatal("oversized ui scale must clamp")
+	}
+	if parse(`{"ui_scale":125}`) != 125 {
+		t.Fatal("valid ui scale must persist")
+	}
+}
+
 func TestSourceAndTargetCanNeverBeIdentical(t *testing.T) {
 	s := DefaultSettings()
 	s.TargetLang = "ko"

@@ -557,6 +557,17 @@ func (a *App) textSize() int {
 	return int(a.settings.TextSize)
 }
 
+// uiScale is the whole-window UI scale percentage; unset settings keep the
+// native scale.
+func (a *App) uiScale() core.UIScale {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	if a.settings.UIScale == 0 {
+		return core.UIScale(core.UIScaleDefault)
+	}
+	return core.UIScale(core.ClampUIScale(int(a.settings.UIScale)))
+}
+
 // zoomText applies one text zoom step.
 func (a *App) zoomText(zoom core.TextZoom) {
 	a.Mu.Lock()

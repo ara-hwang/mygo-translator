@@ -34,6 +34,7 @@ func TestSettingsDraftScopesChanges(t *testing.T) {
 	}
 	draft.Appearance = AppearanceDark
 	draft.AccentColor = AccentTaki
+	draft.UIScale = 125
 	draft.History.Enabled = true
 	draft.History.RetentionDays = 30
 	draft.HotkeyCombo.Key = "x"
@@ -43,14 +44,14 @@ func TestSettingsDraftScopesChanges(t *testing.T) {
 	if saved.Hotkey.Combo.Key == "x" {
 		t.Fatal("draft changed the current hotkey before save")
 	}
-	for section, want := range map[SettingsSection]int{SettingsGeneral: 5, SettingsTranslation: 2, SettingsEngine: 1} {
+	for section, want := range map[SettingsSection]int{SettingsGeneral: 6, SettingsTranslation: 2, SettingsEngine: 1} {
 		if got := draft.DirtyCount(section, saved); got != want {
 			t.Errorf("section %d: found %d changes, want %d", section, got, want)
 		}
 	}
 
 	general, err := draft.Apply(SettingsGeneral, saved)
-	if err != nil || general.Appearance != AppearanceDark || general.AccentColor != AccentTaki || !general.History.Enabled ||
+	if err != nil || general.Appearance != AppearanceDark || general.AccentColor != AccentTaki || general.UIScale != 125 || !general.History.Enabled ||
 		general.History.RetentionDays != 30 || general.Hotkey.Combo.Key != "x" ||
 		general.Prompt != saved.Prompt || general.Server != saved.Server {
 		t.Fatalf("general apply: %+v (%v)", general, err)
@@ -95,6 +96,7 @@ func TestSettingsDraftResetToDefaultsScopesSection(t *testing.T) {
 	}
 
 	draft.Appearance = AppearanceDark
+	draft.UIScale = 150
 	draft.Prompt.Style = "격식체"
 	draft.ServerForm.Port = "9999"
 	for _, section := range []SettingsSection{SettingsGeneral, SettingsTranslation, SettingsEngine} {
@@ -107,7 +109,7 @@ func TestSettingsDraftResetToDefaultsScopesSection(t *testing.T) {
 	if !draft.IsDefault(SettingsTranslation) || draft.Prompt.Style != "" {
 		t.Fatalf("translation reset failed: %+v", draft.Prompt)
 	}
-	if draft.Appearance != AppearanceDark || draft.ServerForm.Port != "9999" {
+	if draft.Appearance != AppearanceDark || draft.UIScale != 150 || draft.ServerForm.Port != "9999" {
 		t.Fatal("resetting translation touched other sections")
 	}
 

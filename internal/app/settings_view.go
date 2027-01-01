@@ -214,7 +214,8 @@ func (a *App) commitSettingsSection(section core.SettingsSection, registerHotkey
 	}
 	switch section {
 	case core.SettingsGeneral:
-		a.settings.Appearance, a.settings.AccentColor, a.settings.Desktop = next.Appearance, next.AccentColor, next.Desktop
+		a.settings.Appearance, a.settings.AccentColor, a.settings.UIScale = next.Appearance, next.AccentColor, next.UIScale
+		a.settings.Desktop = next.Desktop
 		a.settings.History, a.settings.Hotkey = next.History, next.Hotkey
 		if !a.historyFailed {
 			a.pruneHistoryLocked()
@@ -407,6 +408,10 @@ func (a *App) generalSettingsView(c *ui.Context) {
 			a.accentColorControl(c)
 		})
 		settingsDivider(c)
+		settingsRow(c, "화면 배율", fmt.Sprintf("%d~%d%%", core.UIScaleMin, core.UIScaleMax), false, func() {
+			a.uiScaleControl(c)
+		})
+		settingsDivider(c)
 		settingsSwitch(c, "창을 닫아도 트레이에 유지", "", &d.Desktop.KeepInTray)
 		settingsDivider(c)
 		settingsSwitch(c, "Windows 시작 시 자동 실행", "", &d.Desktop.StartWithWindows)
@@ -446,6 +451,29 @@ func (a *App) generalSettingsView(c *ui.Context) {
 				}
 			})
 		})
+	})
+}
+
+func (a *App) uiScaleControl(c *ui.Context) {
+	d := &a.SettingsDraft
+	scale := int(d.UIScale)
+	if scale == 0 {
+		scale = core.UIScaleDefault
+	}
+	scale = core.ClampUIScale(scale)
+	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Children(func() {
+		if ui.Button(c, "−").Label("화면 배율 줄이기").Tooltip("화면 배율 줄이기").
+			Disabled(scale <= core.UIScaleMin).Clicked() {
+			d.UIScale = core.UIScale(core.ZoomUIScale(scale, core.ZoomOut))
+		}
+		ui.Text(c, fmt.Sprintf("%d%%", scale)).FontSize(12).Width(44).TextAlign(ui.Center)
+		if ui.Button(c, "+").Label("화면 배율 키우기").Tooltip("화면 배율 키우기").
+			Disabled(scale >= core.UIScaleMax).Clicked() {
+			d.UIScale = core.UIScale(core.ZoomUIScale(scale, core.ZoomIn))
+		}
+		if ui.Button(c, "초기화").Tooltip("기본 화면 배율로 되돌리기").Clicked() {
+			d.UIScale = core.UIScale(core.UIScaleDefault)
+		}
 	})
 }
 

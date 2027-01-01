@@ -86,6 +86,7 @@ const appFontFamily = "Pretendard Variable"
 // view is the root of the whole window: a tab row and the active tab surface.
 func (a *App) view(c *ui.Context) {
 	a.applyAppTheme(c)
+	c.SetZoom(core.UIScaleZoom(a.uiScale()))
 	a.noticeLock()
 	a.Mu.Lock()
 	tab := a.Tab

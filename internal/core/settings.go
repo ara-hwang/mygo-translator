@@ -242,6 +242,72 @@ func ZoomTextSize(size int, zoom TextZoom) int {
 	}
 }
 
+// Whole-window UI scale limits, in percent.
+const (
+	UIScaleMin     = 75
+	UIScaleMax     = 200
+	UIScaleStep    = 5
+	UIScaleDefault = 100
+)
+
+// UIScale is the whole-window content scale in percent; 100 is the native
+// size. Its JSON form is lenient: malformed values become the default.
+type UIScale int
+
+// UnmarshalJSON clamps a number; anything that is not a number falls back
+// to the default scale.
+func (u *UIScale) UnmarshalJSON(data []byte) error {
+	if strings.TrimSpace(string(data)) == "null" {
+		*u = UIScale(UIScaleDefault)
+		return nil
+	}
+	var n float64
+	if err := json.Unmarshal(data, &n); err != nil {
+		*u = UIScale(UIScaleDefault)
+		return nil
+	}
+	if math.IsNaN(n) || math.IsInf(n, 0) {
+		*u = UIScale(UIScaleDefault)
+		return nil
+	}
+	if n > math.MaxInt32 {
+		n = math.MaxInt32
+	}
+	if n < 0 {
+		n = 0
+	}
+	*u = UIScale(ClampUIScale(int(n)))
+	return nil
+}
+
+// ClampUIScale forces a scale percentage into the supported range.
+func ClampUIScale(percent int) int {
+	if percent < UIScaleMin {
+		return UIScaleMin
+	}
+	if percent > UIScaleMax {
+		return UIScaleMax
+	}
+	return percent
+}
+
+// ZoomUIScale applies one zoom step to percent, staying inside the range.
+func ZoomUIScale(percent int, zoom TextZoom) int {
+	switch ClampUIScale(percent); zoom {
+	case ZoomIn:
+		return ClampUIScale(ClampUIScale(percent) + UIScaleStep)
+	case ZoomOut:
+		return ClampUIScale(ClampUIScale(percent) - UIScaleStep)
+	default:
+		return UIScaleDefault
+	}
+}
+
+// UIScaleZoom converts a scale percentage into the window zoom factor.
+func UIScaleZoom(percent UIScale) float32 {
+	return float32(ClampUIScale(int(percent))) / 100
+}
+
 // PromptSettings: how prompts are built.
 type PromptSettings struct {
 	// Language is auto (Chinese for Chinese targets) or a forced choice.
@@ -301,6 +367,9 @@ type Settings struct {
 	// TextSize is the text size in pixels shared by the editors. Its JSON
 	// form is lenient: malformed values become the default.
 	TextSize FlexInt `json:"text_size"`
+	// UIScale is the whole-window content scale in percent. Its JSON form
+	// is lenient: malformed values become the default.
+	UIScale UIScale `json:"ui_scale"`
 }
 
 // FlexInt decodes any JSON value into a clamped text size, matching the
@@ -346,6 +415,7 @@ func DefaultSettings() Settings {
 		OCR:          OCRSettings{Engine: OCRWindows},
 		History:      HistorySettings{RetentionDays: 7},
 		TextSize:     FlexInt(TextSizeDefault),
+		UIScale:      UIScale(UIScaleDefault),
 	}
 }
 
@@ -412,6 +482,7 @@ func (s Settings) Sanitized() Settings {
 	san.Generation = gen
 
 	san.TextSize = FlexInt(ClampTextSize(int(s.TextSize)))
+	san.UIScale = UIScale(ClampUIScale(int(s.UIScale)))
 
 	// Hotkey bindings must stay registrable: normalize the key name and drop
 	// malformed combinations instead of trying to register them later.
