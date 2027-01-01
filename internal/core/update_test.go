@@ -26,6 +26,13 @@ func TestIsNewerVersion(t *testing.T) {
 		{"v0.3.0-rc.2", "0.3.0-rc.x", false, false},
 		{"v0.3.0-rc", "0.3.0-rc.1", false, false},
 		{"v0.3.0-rc.2", "0.3.0", false, false},
+		{"v2027.01.01", "0.4.0", true, false},
+		{"v2027.01.01", "2027.01.01", false, false},
+		{"v2027.02.01", "v2027.01.31", true, false},
+		{"v2027.01.02", "v2027.01.01", true, false},
+		{"v2027.01.01", "v2027.1.1", false, false},
+		{"v2027.1.1", "v2027.01.01", false, false},
+		{"v2027.01.01", "v2027.01.01-rc.1", true, false},
 		{"latest", "0.3.0", false, true},
 		{"v0.3.0-rc.01", "0.3.0", false, true},
 	} {
