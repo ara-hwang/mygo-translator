@@ -77,7 +77,7 @@ func (a *App) historyView(c *ui.Context) {
 			}
 		})
 		if !enabled {
-			ui.Text(c, "저장 꺼짐 · 설정에서 활성화할 수 있습니다.")
+			ui.Text(c, "저장 꺼짐")
 		}
 		ui.Text(c, "원문과 번역문은 이 컴퓨터에만 저장됩니다.").FontSize(12)
 		ui.Scroll(c).Grow(1).Gap(12).Children(func() {

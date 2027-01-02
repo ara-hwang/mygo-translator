@@ -337,7 +337,7 @@ func TestOCREngineSettingIsSaved(t *testing.T) {
 	if err := view.Click("로컬 모델"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.Click("번역 · 용어집 설정 저장"); err != nil {
+	if err := view.Click("저장"); err != nil {
 		t.Fatal(err)
 	}
 	if saved, _ := core.LoadOrDefault(a.paths.SettingsFile()); saved.OCR.Engine != core.OCRLocal || a.settings.OCR.Engine != core.OCRLocal {

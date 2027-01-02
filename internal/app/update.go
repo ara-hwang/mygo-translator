@@ -40,7 +40,7 @@ func (a *App) checkAppUpdate() {
 		case err != nil:
 			a.appUpdate = appUpdateState{status: "업데이트를 확인하지 못했습니다."}
 		case newer:
-			a.appUpdate = appUpdateState{release: release, status: "최신 버전 " + release.Tag}
+			a.appUpdate = appUpdateState{release: release, status: "새 버전 " + release.Tag}
 		default:
 			a.appUpdate = appUpdateState{status: "최신 버전입니다."}
 		}

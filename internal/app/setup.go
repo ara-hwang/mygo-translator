@@ -42,8 +42,8 @@ func (a *App) setupView(c *ui.Context) {
 	ui.Scroll(c).Fill().Padding(22).Gap(14).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				ui.Text(c, "번역 준비를 마쳐볼까요?").FontSize(22).Bold()
-				ui.Text(c, "처음 한 번만 설정하면, 인터넷 없이 번역할 수 있어요.").FontSize(12).TextColor(theme.TextMuted)
+				ui.Text(c, "번역 준비를 시작합니다").FontSize(22).Bold()
+				ui.Text(c, "처음 한 번만 설정하면, 인터넷 없이 번역할 수 있습니다.").FontSize(12).TextColor(theme.TextMuted)
 			})
 			ui.Box(c).PaddingX(9).PaddingY(4).Radius(5).Background(theme.Surface).Children(func() {
 				ui.Text(c, fmt.Sprintf("첫 설정 · %d / 3", step)).FontSize(12).Bold().TextColor(theme.Accent)
@@ -65,7 +65,7 @@ func (a *App) setupView(c *ui.Context) {
 					mygo.Shell.ShowItemInFolder(setup.Runtime)
 				}
 				ui.Box(c).Grow(1)
-				ui.Text(c, "모델은 Tencent 공식 저장소에서 내려받아요.").FontSize(11).TextColor(theme.TextMuted)
+				ui.Text(c, "모델은 Tencent 공식 저장소에서 다운로드합니다.").FontSize(11).TextColor(theme.TextMuted)
 			})
 		}
 	})
@@ -117,8 +117,8 @@ func (a *App) setupRuntimeView(
 
 	setupPanel(c).Children(func() {
 		ui.Text(c, "llama.cpp 런타임 준비").FontSize(17).Bold()
-		ui.Text(c, "번역 모델을 PC에서 인터넷 없이 실행하려면 llama.cpp 엔진("+core.ServerBinary()+")이 필요해요. 앱과 별도로 배포되므로 처음 한 번만 설치합니다.").FontSize(12)
-		ui.Text(c, "자동 다운로드는 공식 GitHub 릴리스(llama.cpp "+core.RuntimeReleaseTag+")에서 선택한 빌드를 받아 모든 ZIP의 SHA-256 무결성을 검증한 뒤, 필요한 .exe · .dll 파일만 런타임 폴더에 안전하게 설치해요.").FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, "번역 모델을 PC에서 인터넷 없이 실행하려면 llama.cpp 엔진("+core.ServerBinary()+")이 필요합니다. 앱과 별도로 배포되므로 처음 한 번만 설치합니다.").FontSize(12)
+		ui.Text(c, "자동 다운로드는 공식 GitHub 릴리스(llama.cpp "+core.RuntimeReleaseTag+")에서 선택한 빌드를 받아 모든 ZIP의 SHA-256 무결성을 검증한 뒤, 필요한 .exe · .dll 파일만 런타임 폴더에 안전하게 설치합니다.").FontSize(11).TextColor(t.TextMuted)
 
 		ui.Column(c).Padding(10).Gap(4).Radius(6).Border(1, t.Border).Background(t.Background).Children(func() {
 			if hw := runtimeHardwareSummary(specs); hw != "" {
@@ -159,7 +159,7 @@ func (a *App) setupRuntimeView(
 				if ui.Button(c, "취소").Clicked() {
 					a.CancelRuntimeDownload()
 				}
-				ui.Text(c, "SHA-256 검증이 끝나기 전에는 기존 파일이 변경되지 않아요.").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "SHA-256 검증이 끝나기 전에는 기존 파일이 변경되지 않습니다.").FontSize(11).TextColor(t.TextMuted)
 			case core.RuntimeAutoDownloadSupported():
 				if ui.PrimaryButton(c, "런타임 자동 다운로드").Clicked() {
 					a.StartRuntimeDownload(a.setupRuntimeVariant)
@@ -177,7 +177,7 @@ func (a *App) setupRuntimeView(
 				if ui.Button(c, "다시 확인").Clicked() {
 					a.Invalidate()
 				}
-				ui.Text(c, "자동 다운로드는 Windows 64비트에서 지원돼요.").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, "자동 다운로드는 Windows 64비트에서 지원합니다.").FontSize(11).TextColor(t.TextMuted)
 			}
 		})
 
@@ -317,7 +317,7 @@ func (a *App) setupStartView(c *ui.Context, model string, state core.EngineState
 	setupPanel(c).Children(func() {
 		ui.Text(c, "번역 엔진 시작").FontSize(17).Bold()
 		ui.Text(c, "준비된 모델 · "+filepath.Base(model)).FontSize(13).Bold().Ellipsis("…")
-		ui.Text(c, "엔진이 준비되면 번역 화면으로 이동해요.").FontSize(12).TextColor(c.Theme().TextMuted)
+		ui.Text(c, "엔진이 준비되면 번역 화면으로 이동합니다.").FontSize(12).TextColor(c.Theme().TextMuted)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			switch {
 			case state.IsBusy():

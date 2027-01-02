@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -125,5 +126,44 @@ func TestUIScaleControlEditsDraftInSettingsTab(t *testing.T) {
 	}
 	if a.settings.UIScale != core.UIScaleDefault {
 		t.Fatal("draft edits must not change saved settings")
+	}
+}
+
+func TestSettingsSaveButtonUsesSameLabelInEverySection(t *testing.T) {
+	a := workspaceApp()
+	a.paths = core.AppPathsFromRoot(t.TempDir())
+	a.Tab = tabSettings
+	for _, tc := range []struct {
+		name    string
+		section core.SettingsSection
+		engine  core.EngineState
+	}{
+		{"일반", core.SettingsGeneral, core.EngineState{}},
+		{"번역 · 용어집", core.SettingsTranslation, core.EngineState{}},
+		{"고급 · 엔진", core.SettingsEngine, core.EngineState{}},
+		{"고급 · 엔진 (실행 중)", core.SettingsEngine, core.EngineState{Kind: core.EngineReady}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a.settingsSection = tc.section
+			a.EngineState = tc.engine
+			a.resetSettingsDraft(tc.section)
+			view := ui.NewTester(a.view, 920, 640)
+			saveButtons := 0
+			for _, info := range view.AccessAll() {
+				if info.Role != ui.RoleButton {
+					continue
+				}
+				if info.Name == "저장" {
+					saveButtons++
+					continue
+				}
+				if strings.Contains(info.Name, "저장") && !strings.Contains(info.Name, "히스토리 저장") {
+					t.Fatalf("unexpected save button label %q", info.Name)
+				}
+			}
+			if saveButtons != 1 {
+				t.Fatalf("save buttons = %d, want 1", saveButtons)
+			}
+		})
 	}
 }

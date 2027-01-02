@@ -261,7 +261,7 @@ func (a *App) settingsView(c *ui.Context) {
 					a.engineSettingsView(c)
 				}
 			})
-			a.settingsFooter(c, section, info.title)
+			a.settingsFooter(c, section)
 		})
 	})
 }
@@ -306,7 +306,7 @@ func (a *App) settingsSidebar(c *ui.Context, background ui.Color) {
 	})
 }
 
-func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection, title string) {
+func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection) {
 	a.Mu.Lock()
 	dirty := a.SettingsDraft.DirtyCount(section, a.settings)
 	isDefault := a.SettingsDraft.IsDefault(section)
@@ -341,12 +341,8 @@ func (a *App) settingsFooter(c *ui.Context, section core.SettingsSection, title 
 			a.Mu.Unlock()
 			a.Invalidate()
 		}
-		saveLabel := title + " 설정 저장"
 		restartEngine := section == core.SettingsEngine && engineRunning
-		if restartEngine {
-			saveLabel = "저장 후 엔진 재시작"
-		}
-		if ui.PrimaryButton(c, saveLabel).
+		if ui.PrimaryButton(c, "저장").
 			Disabled(dirty == 0 || (section == core.SettingsEngine && streaming)).Clicked() {
 			if a.HotkeyRecording {
 				a.cancelHotkeyRecording()
@@ -572,7 +568,7 @@ func (a *App) translationSettingsView(c *ui.Context) {
 				a.SettingsDraft.OCREngine = ocrEngineValues[a.OCREngineSel]
 			})
 			settingsDivider(c)
-			settingsSwitch(c, "실패하면 다른 방식으로 다시 읽기", "우선 엔진이 실패하거나 글자를 찾지 못하면 다른 방식으로 다시 읽습니다.", &a.SettingsDraft.OCRFallback)
+			settingsSwitch(c, "실패하면 다른 방식으로 다시 읽기", "", &a.SettingsDraft.OCRFallback)
 		})
 	}
 	settingsCard(c, func() {
