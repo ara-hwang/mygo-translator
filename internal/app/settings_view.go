@@ -571,6 +571,8 @@ func (a *App) translationSettingsView(c *ui.Context) {
 				ui.Segmented(c, &a.OCREngineSel, ocrEngineLabels...).Label("글자 인식").Shrink(0)
 				a.SettingsDraft.OCREngine = ocrEngineValues[a.OCREngineSel]
 			})
+			settingsDivider(c)
+			settingsSwitch(c, "실패하면 다른 방식으로 다시 읽기", "우선 엔진이 실패하거나 글자를 찾지 못하면 다른 방식으로 다시 읽습니다.", &a.SettingsDraft.OCRFallback)
 		})
 	}
 	settingsCard(c, func() {

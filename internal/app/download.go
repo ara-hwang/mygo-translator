@@ -102,6 +102,9 @@ func (a *App) runOCRDownload(ctx context.Context, model core.OCRModel, base stri
 		done += file.SizeBytes
 	}
 	a.refreshLocalModels()
+	// Installing the model is the cue to read with it; otherwise the saved
+	// Windows default would keep winning on Windows.
+	a.onMain(func() { a.useLocalOCR() })
 	a.finishDownload("")
 	a.notifyDownloaded(model.Name)
 }

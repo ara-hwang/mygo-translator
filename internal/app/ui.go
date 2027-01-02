@@ -359,7 +359,14 @@ func (a *App) ocrDownloadButton(c *ui.Context) {
 			a.CancelDownload()
 		}
 	case core.LocalOCRModel.Installed(a.paths.OCRModelsDir()):
-		ui.Text(c, "설치됨").FontSize(11).TextColor(c.Theme().Success)
+		a.Mu.Lock()
+		usingLocal := a.settings.OCR.Engine == core.OCRLocal
+		a.Mu.Unlock()
+		if usingLocal {
+			ui.Text(c, "설치됨").FontSize(11).TextColor(c.Theme().Success)
+		} else if ui.Button(c, "로컬 모델 사용").Tooltip("글자 인식을 이 모델로 전환합니다.").Clicked() {
+			a.useLocalOCR()
+		}
 	case current != "":
 		ui.Text(c, "대기 중").FontSize(11).TextColor(c.Theme().TextMuted)
 	default:

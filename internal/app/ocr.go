@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -111,8 +113,34 @@ var (
 	errOCRRuntimeMissing = errors.New("llama.cpp 런타임이 없습니다.")
 )
 
+// recognize tries the chosen engine first and, when Fallback is on, the
+// other engine after a failure or an empty read. The first outcome is kept
+// when every attempt fails, so its actionable error (missing language or
+// model) is what the image row offers to fix.
 func (a *App) recognize(ctx context.Context, seq int, img *sourceImage, settings core.Settings) (core.OCRResult, error) {
-	if settings.OCR.Effective(builtinOCR) == core.OCRWindows {
+	attempts := settings.OCR.Attempts(builtinOCR)
+	var result core.OCRResult
+	var err error
+	for i, engine := range attempts {
+		if i > 0 {
+			a.setOCRDetail(seq, "다른 방식으로 다시 읽는 중…")
+		}
+		r, e := a.recognizeWith(ctx, seq, img, settings, engine)
+		if i == 0 {
+			result, err = r, e
+		}
+		if e == nil && strings.TrimSpace(r.Text) != "" {
+			return r, nil
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return result, err
+}
+
+func (a *App) recognizeWith(ctx context.Context, seq int, img *sourceImage, settings core.Settings, engine core.OCREngine) (core.OCRResult, error) {
+	if engine == core.OCRWindows {
 		tag := ""
 		if !settings.AutoSource {
 			tag = core.OCRLanguageTag(settings.SourceLang)
@@ -143,6 +171,28 @@ func (a *App) recognize(ctx context.Context, seq int, img *sourceImage, settings
 	defer release()
 	a.setOCRDetail(seq, "글자 읽는 중…")
 	return core.RecognizeImage(ctx, endpoint, model, data)
+}
+
+// useLocalOCR makes the downloaded text recognition model the primary
+// engine and saves the choice, keeping the fallback setting as it is.
+func (a *App) useLocalOCR() {
+	a.Mu.Lock()
+	if a.settings.OCR.Engine == core.OCRLocal {
+		a.Mu.Unlock()
+		return
+	}
+	prevEngine, prevDraft := a.settings.OCR.Engine, a.SettingsDraft.OCREngine
+	a.settings.OCR.Engine = core.OCRLocal
+	a.SettingsDraft.OCREngine = core.OCRLocal
+	a.OCREngineSel = max(0, slices.Index(ocrEngineValues, core.OCRLocal))
+	if err := a.settings.Save(a.paths.SettingsFile()); err != nil {
+		a.settings.OCR.Engine = prevEngine
+		a.SettingsDraft.OCREngine = prevDraft
+		a.OCREngineSel = max(0, slices.Index(ocrEngineValues, prevEngine))
+		a.Notice = fmt.Sprintf("글자 인식 설정을 저장하지 못했습니다: %v", err)
+	}
+	a.Mu.Unlock()
+	a.Invalidate()
 }
 
 func (a *App) setOCRDetail(seq int, detail string) {

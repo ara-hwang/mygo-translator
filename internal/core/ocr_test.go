@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,23 @@ func TestOCREngineFallsBackToTheLocalModelOffWindows(t *testing.T) {
 		if got := (OCRSettings{Engine: tc.engine}).Effective(tc.supported); got != tc.want {
 			t.Errorf("%q supported=%v: got %q, want %q", tc.engine, tc.supported, got, tc.want)
 		}
+	}
+	for _, tc := range []struct {
+		settings  OCRSettings
+		supported bool
+		want      []OCREngine
+	}{
+		{OCRSettings{Engine: OCRWindows, Fallback: true}, true, []OCREngine{OCRWindows, OCRLocal}},
+		{OCRSettings{Engine: OCRLocal, Fallback: true}, true, []OCREngine{OCRLocal, OCRWindows}},
+		{OCRSettings{Engine: OCRWindows}, true, []OCREngine{OCRWindows}},
+		{OCRSettings{Engine: OCRWindows, Fallback: true}, false, []OCREngine{OCRLocal}},
+	} {
+		if got := tc.settings.Attempts(tc.supported); !slices.Equal(got, tc.want) {
+			t.Errorf("%+v supported=%v: got %q, want %q", tc.settings, tc.supported, got, tc.want)
+		}
+	}
+	if !DefaultSettings().OCR.Fallback {
+		t.Fatal("a fresh install should fall back to the other engine")
 	}
 }
 

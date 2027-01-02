@@ -20,6 +20,7 @@ type SettingsDraft struct {
 	DoubleTapEnabled bool
 	Prompt           PromptSettings
 	OCREngine        OCREngine
+	OCRFallback      bool
 	ServerForm       ServerForm
 }
 
@@ -36,7 +37,7 @@ func (d *SettingsDraft) Revert(section SettingsSection, s Settings) {
 			d.HotkeyCombo = &combo
 		}
 	case SettingsTranslation:
-		d.Prompt, d.OCREngine = s.Prompt, s.OCR.Engine
+		d.Prompt, d.OCREngine, d.OCRFallback = s.Prompt, s.OCR.Engine, s.OCR.Fallback
 	case SettingsEngine:
 		d.ServerForm = NewServerForm(s.Server)
 	}
@@ -61,7 +62,7 @@ func (d SettingsDraft) Apply(section SettingsSection, s Settings) (Settings, err
 		s.Hotkey.Enabled, s.Hotkey.Combo = d.HotkeyEnabled, sanitizeHotkeyCombo(d.HotkeyCombo)
 		s.Hotkey.DoubleTapEnabled = d.DoubleTapEnabled
 	case SettingsTranslation:
-		s.Prompt, s.OCR.Engine = d.Prompt, d.OCREngine
+		s.Prompt, s.OCR.Engine, s.OCR.Fallback = d.Prompt, d.OCREngine, d.OCRFallback
 		sanitized := s.Sanitized()
 		s.Prompt, s.OCR = sanitized.Prompt, sanitized.OCR
 	case SettingsEngine:
@@ -106,6 +107,7 @@ func (d SettingsDraft) DirtyCount(section SettingsSection, s Settings) int {
 			d.Prompt.Glossary != s.Prompt.Glossary,
 			d.Prompt.Style != s.Prompt.Style,
 			d.OCREngine != s.OCR.Engine,
+			d.OCRFallback != s.OCR.Fallback,
 		}
 	case SettingsEngine:
 		base := NewServerForm(s.Server)

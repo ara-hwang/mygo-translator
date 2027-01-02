@@ -21,6 +21,9 @@ const (
 // OCRSettings: how the text of an image is read.
 type OCRSettings struct {
 	Engine OCREngine `json:"engine"`
+	// Fallback retries with the other engine when the chosen one fails or
+	// finds no text.
+	Fallback bool `json:"fallback"`
 }
 
 // Effective resolves the engine to use on this platform: without a built-in
@@ -30,6 +33,23 @@ func (s OCRSettings) Effective(builtinSupported bool) OCREngine {
 		return OCRLocal
 	}
 	return OCRWindows
+}
+
+// Attempts lists the engines to try in order: the chosen one first, then the
+// other one when Fallback is on and it exists on this platform.
+func (s OCRSettings) Attempts(builtinSupported bool) []OCREngine {
+	primary := s.Effective(builtinSupported)
+	if !s.Fallback {
+		return []OCREngine{primary}
+	}
+	other := OCRWindows
+	if primary == OCRWindows {
+		other = OCRLocal
+	}
+	if other == OCRWindows && !builtinSupported {
+		return []OCREngine{primary}
+	}
+	return []OCREngine{primary, other}
 }
 
 // OCRResult is the text read from one image.

@@ -237,6 +237,20 @@ func TestUnreadableImageOffersTheNextStep(t *testing.T) {
 	}
 }
 
+func TestOCRFallsBackToTheOtherEngine(t *testing.T) {
+	a := imageApp(t, func(context.Context, *image.RGBA, string) (core.OCRResult, error) {
+		return core.OCRResult{Text: "폴백 글", Language: "ko"}, nil
+	})
+	// Local is primary but its model is not in this app's folder; the
+	// built-in recognizer is the fallback.
+	a.settings.OCR.Engine = core.OCRLocal
+	a.openImage(func() ([]byte, error) { return pngBytes(t, textImage(t, 30, "가")), nil })
+	waitFor(t, a, "the fallback translation", func() bool { return a.OutputText == "translated" && !a.Streaming })
+	if a.SourceText != "폴백 글" || a.imageInput.detail != "인식 언어 · 한국어" {
+		t.Fatalf("source %q, row %+v", a.SourceText, a.imageInput)
+	}
+}
+
 func TestDecodeSourceImage(t *testing.T) {
 	if _, err := decodeSourceImage([]byte("not an image")); err == nil {
 		t.Fatal("accepted garbage")

@@ -412,7 +412,7 @@ func DefaultSettings() Settings {
 		Prompt:       PromptSettings{}, // zero value of Language is PromptAuto
 		Desktop:      DesktopSettings{},
 		Hotkey:       DefaultHotkeySettings(),
-		OCR:          OCRSettings{Engine: OCRWindows},
+		OCR:          OCRSettings{Engine: OCRWindows, Fallback: true},
 		History:      HistorySettings{RetentionDays: 7},
 		TextSize:     FlexInt(TextSizeDefault),
 		UIScale:      UIScale(UIScaleDefault),
@@ -506,6 +506,7 @@ func (s Settings) Sanitized() Settings {
 	if s.OCR.Engine == OCRLocal {
 		san.OCR.Engine = OCRLocal
 	}
+	san.OCR.Fallback = s.OCR.Fallback
 	san.History = s.History.Sanitized()
 	return san
 }
