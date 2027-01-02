@@ -7,7 +7,7 @@
 package core
 
 // Version is shown in the UI and written to logs.
-const Version = "2027.01.01"
+const Version = "2027.01.02"
 
 // ModelFamily names the models this application is built for.
 const ModelFamily = "Tencent Hy-MT3 / Hy-MT2"

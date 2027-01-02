@@ -2,6 +2,6 @@
   "name": "mygo-translator",
   "slug": "mygo-translator",
   "identifier": "app.mygotranslator",
-  "version": "2027.01.01",
+  "version": "2027.01.02",
   "out": "build"
 }

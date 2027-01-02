@@ -1,7 +1,7 @@
 ; Inno Setup script for the mygo-translator (mygo) build.
-; CI builds the setup EXE with: ISCC.exe /DAppVersion=2027.01.01 scripts\installer.iss
+; CI builds the setup EXE with: ISCC.exe /DAppVersion=2027.01.02 scripts\installer.iss
 #ifndef AppVersion
-#define AppVersion "2027.01.01-dev"
+#define AppVersion "2027.01.02-dev"
 #endif
 
 #define AppName "mygo-translator"
